@@ -44,6 +44,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/tasks/{id}/complete", s.requireUser(s.completeTask))
 	mux.HandleFunc("POST /api/tasks/{id}/claim", s.requireUser(s.claimTask))
 	mux.HandleFunc("GET /api/penalties", s.requireUser(s.listPenalties))
+	mux.HandleFunc("GET /api/scoreboard", s.requireUser(s.scoreboard))
+	mux.HandleFunc("GET /api/history", s.requireUser(s.history))
+	mux.HandleFunc("PUT /api/me/prize", s.requireUser(s.setPrize))
 	mux.HandleFunc("DELETE /api/completions/{id}", s.requireUser(s.undoCompletion))
 
 	mux.HandleFunc("GET /api/pantry", s.requireUser(s.getPantry))

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"net/http"
-	"time"
 
 	"casa/internal/store"
 )
@@ -115,13 +114,9 @@ func (s *Server) completeTask(w http.ResponseWriter, r *http.Request) {
 // GET /api/penalties?month=2026-12 → penalizaciones del mes (por defecto, el actual).
 func (s *Server) listPenalties(w http.ResponseWriter, r *http.Request) {
 	u := userFrom(r.Context())
-	var month time.Time // vacío = el mes actual en la zona de la casa
-	if m := r.URL.Query().Get("month"); m != "" {
-		var err error
-		if month, err = time.Parse("2006-01", m); err != nil {
-			writeError(w, http.StatusBadRequest, "month debe ser AAAA-MM")
-			return
-		}
+	month, ok := parseMonth(w, r.URL.Query().Get("month"))
+	if !ok {
+		return
 	}
 	if err := s.store.ApplyPenalties(r.Context(), u.HouseholdID); err != nil {
 		s.fail(w, r, err)
