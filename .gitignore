@@ -1,4 +1,5 @@
 .env
+.claude/settings.local.json
 /bin/
 *.exe
 node_modules/

@@ -9,20 +9,20 @@ Todos los cambios importantes del proyecto. Formato basado en
 - **Login:** las cuentas se crean a mano con un comando; cada persona puede cambiar su contraseña después de entrar. Sin registro abierto.
 - **Competencia mensual:** puntos por persona; cada quien define su propio premio si gana; historial de meses ganados, perdidos y empatados (resumen anual tipo "wrapped").
 - **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz.
-- **Robar tareas:** cualquiera puede hacer una tarea asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
-- **Tomar tareas:** una tarea sin asignar se puede "tomar". Una vez tomada no se puede soltar, para no esquivar la penalización.
-- **Penalización por tareas atrasadas:** si la tarea estaba asignada o tomada, se penaliza solo a esa persona; si nadie la tomó, se penaliza a todas.
-- **La frecuencia es el mínimo:** hacer una tarea antes de tiempo no penaliza, y se puede hacer las veces que se quiera.
+- **Robar actividades:** cualquiera puede hacer una actividad asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
+- **Tomar actividades:** una actividad sin asignar se puede "tomar". Una vez tomada no se puede soltar, para no esquivar la penalización.
+- **Penalización por actividades atrasadas:** resta los puntos que vale la actividad cuando se atrasa, y otra vez por cada periodo que sigue sin hacerse. Las actividades diarias penalizan el doble. Si la actividad estaba asignada o tomada, se penaliza solo a esa persona; si nadie la tomó, se penaliza a todas.
+- **La frecuencia es el mínimo:** hacer una actividad antes de tiempo no penaliza, y se puede hacer las veces que se quiera.
 - **Interfaz web instalable (PWA)** en el celular, sin tienda de apps.
 - **Notificaciones push** (Android):
-  - Diario a las 6:00: las tareas del día.
-  - Domingo a las 12:00: las tareas semanales.
+  - Diario a las 6:00: las actividades del día.
+  - Domingo a las 12:00: las actividades de la semana.
 - **Despliegue:** API en Render y PostgreSQL en Neon (planes gratuitos); avisos programados con GitHub Actions.
 
 ## Por definir
 
-- Cuánto resta la penalización (¿los puntos de la tarea?) y cada cuándo (¿una vez, o cada periodo que pasa sin hacerse?).
-- Si "tomar" una tarea dura solo hasta hacerla o es permanente.
+- Si "tomar" una actividad dura hasta hacerla o es permanente, y si después de 3 periodos de atraso se reasigna sola.
+- Avisos extra: recordatorio nocturno, "se acabó un producto" y cierre de mes.
 
 ## Ideas para después del MVP
 
@@ -35,14 +35,17 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ### Cambiado
 
-- Las tareas y los lugares de la despensa ya no se borran: se **deshabilitan** y se pueden reactivar (`PUT .../enabled`). Se conserva su historial y sus puntos. Reemplaza a `DELETE /api/tasks/{id}` y `DELETE /api/places/{id}`.
+- Las actividades y los lugares de la despensa ya no se borran: se **deshabilitan** y se pueden reactivar (`PUT .../enabled`). Se conserva su historial y sus puntos. Reemplaza a `DELETE /api/tasks/{id}` y `DELETE /api/places/{id}`.
 - Los productos de un lugar deshabilitado aparecen en `unplaced` indicando dónde estaban, y vuelven a su lugar al reactivarlo.
-- "Trapear la casa" pasa a ser diario en las tareas iniciales.
+- "Trapear la casa" pasa a ser diario en las actividades iniciales.
 
 ### Agregado
 
-- `GET /api/tasks?disabled=1` para ver las tareas deshabilitadas, y `disabled_places` en la respuesta de la despensa.
-- Pruebas de "robar" tareas: quien hace una tarea asignada a otra persona se lleva los puntos.
+- Diccionario de datos (`docs/diccionario-de-datos.md`): glosario, diagrama entidad-relación y descripción de cada tabla. El término oficial es "actividad".
+- Archivo `VERSION`; la versión aparece en `GET /healthz` y en el log de arranque.
+- `CLAUDE.md` y skills del proyecto en `.claude/skills/`: `git-flow`, `desarrollo` y `nueva-migracion`.
+- `GET /api/tasks?disabled=1` para ver las actividades deshabilitadas, y `disabled_places` en la respuesta de la despensa.
+- Pruebas de "robar" actividades: quien hace una actividad asignada a otra persona se lleva los puntos.
 
 ## [0.1.0] - 2026-12-28
 
