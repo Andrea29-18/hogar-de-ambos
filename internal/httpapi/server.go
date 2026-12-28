@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"casa"
 	"casa/internal/store"
 )
 
@@ -63,7 +64,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	if !dbOK {
 		status = http.StatusServiceUnavailable
 	}
-	writeJSON(w, status, map[string]any{"ok": dbOK})
+	writeJSON(w, status, map[string]any{"ok": dbOK, "version": casa.Version})
 }
 
 // ── Ayudantes de JSON y errores ───────────────────────────────────────

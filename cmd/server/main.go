@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"casa"
 	"casa/internal/config"
 	"casa/internal/db"
 	"casa/internal/httpapi"
@@ -61,7 +62,7 @@ func run() error {
 	// El servidor corre en otra goroutine; esta espera la señal de apagado.
 	errc := make(chan error, 1)
 	go func() {
-		slog.Info("escuchando", "url", "http://localhost:"+cfg.Port)
+		slog.Info("escuchando", "url", "http://localhost:"+cfg.Port, "version", casa.Version)
 		errc <- srv.ListenAndServe()
 	}()
 
