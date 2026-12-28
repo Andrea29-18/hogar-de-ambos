@@ -1,10 +1,10 @@
 # Hogar de ambos
 
-App para organizar las tareas de la casa en equipo, entre las personas que viven en ella.
+App para organizar las actividades de la casa en equipo, entre las personas que viven en ella.
 
-- **Tareas que se repiten solas.** Cada tarea tiene su frecuencia y la app dice qué toca hoy, qué está atrasado y qué ya se hizo. Nadie tiene que acordarse ni recordárselo a nadie.
-- **Instrucciones por tarea.** Cómo se limpia cada cosa ("agua caliente + vinagre + aromatizante").
-- **Competencia mensual.** Cada tarea vale puntos según su esfuerzo; quien junte menos en el mes paga el premio que acordaron. *(En desarrollo.)*
+- **Actividades que se repiten solas.** Cada actividad tiene su frecuencia y la app dice qué toca hoy, qué está atrasado y qué ya se hizo. Nadie tiene que acordarse ni recordárselo a nadie.
+- **Instrucciones por actividad.** Cómo se limpia cada cosa ("agua caliente + vinagre + aromatizante").
+- **Competencia mensual.** Cada actividad vale puntos según su esfuerzo y las atrasadas restan; quien junte más en el mes gana el premio que eligió. *(En desarrollo.)*
 - **Despensa con ubicación.** Cada producto sabe en qué lugar y en qué parte está ("Refri › Puerta"), y si hay, queda poco o se acabó. Con eso se arma sola la lista de compras.
 
 > **Estado:** el backend (API) funciona, con login, y tiene pruebas. Faltan la competencia, la interfaz web (PWA) y los recordatorios. Ver [Plan](#plan).
@@ -27,7 +27,7 @@ git clone <url-del-repo> hogar-de-ambos
 cd hogar-de-ambos
 docker compose up -d                                    # Postgres + API en http://localhost:8080
 docker compose run --rm api go run ./cmd/devseed        # hogar de demostración (Ana y Beto)
-curl http://localhost:8080/api/tasks                    # tareas de hoy (modo desarrollo, sin login)
+curl http://localhost:8080/api/tasks                    # actividades de hoy (modo desarrollo, sin login)
 ```
 
 Las cuentas de demostración son `ana@demo.local` y `beto@demo.local`, con la contraseña `demo-1234`.
@@ -89,7 +89,9 @@ Variables de entorno (ver [`.env.example`](.env.example)):
 | `windows` | Basura: 1 vez entre semana y 1 el fin de semana | Una vez dentro de cada grupo de días de la semana (`0` = domingo) |
 | `on_demand` | Limpieza extra | Sin calendario; solo suma puntos |
 
-Una tarea que ya está hecha en su periodo no se puede marcar otra vez, para que no se acumulen puntos de más. Cualquiera puede hacer una tarea asignada a otra persona ("robarla"): los puntos son de quien la hace.
+Una actividad que ya está hecha en su periodo no se puede marcar otra vez, para que no se acumulen puntos de más. Cualquiera puede hacer una actividad asignada a otra persona ("robarla"): los puntos son de quien la hace.
+
+**Penalizaciones.** Cuando vence un periodo sin que nadie haga la actividad, se restan sus puntos; el doble si es diaria. Si sigue sin hacerse, se vuelve a restar en cada periodo (cada `every_days`, cada día o cada ventana). Se le cobra a quien la tenía asignada o tomada; si nadie, a todas las personas. La frecuencia es el mínimo: hacerla antes nunca penaliza. Solo se revisan los días que ya terminaron, así que el día en que se crea o se reactiva una actividad no cuenta.
 
 ## API
 
@@ -104,20 +106,21 @@ Todas las rutas `/api/*`, salvo el login, requieren sesión (o el usuario de des
 | GET | `/api/me` | Quién soy |
 | PUT | `/api/me/password` | `{current, new}`: cambia la contraseña (mínimo 8 caracteres) y cierra las sesiones de los demás dispositivos; `403` si la actual no es correcta |
 
-### Tareas
+### Actividades
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| GET | `/api/tasks` | Tareas activas con su estado de hoy (atrasadas primero) |
-| GET | `/api/tasks?disabled=1` | Tareas deshabilitadas |
-| POST | `/api/tasks` | Crear tarea |
-| PUT | `/api/tasks/{id}` | Editar tarea (activa o deshabilitada) |
-| PUT | `/api/tasks/{id}/enabled` | `{enabled: false}` deshabilita, `true` reactiva. Las tareas nunca se borran |
+| GET | `/api/tasks` | Actividades activas con su estado de hoy (atrasadas primero) |
+| GET | `/api/tasks?disabled=1` | Actividades deshabilitadas |
+| POST | `/api/tasks` | Crear actividad |
+| PUT | `/api/tasks/{id}` | Editar actividad (activa o deshabilitada) |
+| PUT | `/api/tasks/{id}/enabled` | `{enabled: false}` deshabilita, `true` reactiva. Las actividades nunca se borran |
 | POST | `/api/tasks/{id}/complete` | Marcar hecha → `{completion_id, task}`; `409` si ya estaba hecha |
 | DELETE | `/api/completions/{id}` | Deshacer un "hecho" propio de las últimas 24 h |
 | POST | `/api/tasks/{id}/claim` | Tomarla ("yo me encargo"); no se puede soltar. `409` si está asignada, ya la tomó otra persona o ya está hecha |
+| GET | `/api/penalties?month=AAAA-MM` | Penalizaciones del mes (por defecto, el actual) |
 
-Ejemplo de tarea:
+Ejemplo de actividad:
 
 ```json
 {
@@ -161,7 +164,7 @@ httpapi (HTTP)  ──►  store (SQL)  ──►  PostgreSQL
       └────────►  schedule, auth (dominio puro)
 ```
 
-- `schedule` es el núcleo: decide si una tarea toca, está atrasada o está hecha. No depende de nada del proyecto, por eso se prueba sin base de datos.
+- `schedule` es el núcleo: decide si una actividad toca, está atrasada o está hecha, y qué periodos vencieron sin hacerse (penalizaciones). No depende de nada del proyecto, por eso se prueba sin base de datos.
 - `auth` hace el hash de contraseñas (bcrypt) y de los tokens de sesión. En la base solo se guarda el hash del token, nunca el token.
 - `store` es el único paquete que escribe SQL. `httpapi` traduce HTTP ⇄ llamadas al store y errores ⇄ códigos HTTP.
 - No hay interfaces "por si acaso": se agregan donde se consumen, cuando hacen falta.
@@ -176,7 +179,7 @@ internal/auth/       contraseñas, tokens de sesión (sin HTTP ni SQL)
 internal/config/     variables de entorno
 internal/db/         conexión y migraciones (migrations/*.sql)
 internal/schedule/   lógica pura de frecuencias: ¿toca, atrasada o hecha?
-internal/seed/       tareas y lugares iniciales de un hogar nuevo
+internal/seed/       actividades y lugares iniciales de un hogar nuevo
 internal/store/      acceso a datos (el único paquete con SQL)
 internal/httpapi/    handlers HTTP
 ```
@@ -184,10 +187,10 @@ internal/httpapi/    handlers HTTP
 ## Plan
 
 1. ✅ Esqueleto, base de datos y lógica de frecuencias
-2. ✅ API de tareas
+2. ✅ API de actividades
 3. ✅ API de despensa y lista de compras
 4. ✅ Login (una cuenta por persona)
-5. Tomar actividades ✅, penalizaciones y competencia mensual con premio
+5. Tomar actividades ✅, penalizaciones ✅ y competencia mensual con premio
 6. Interfaz web instalable (PWA)
 7. Notificaciones push y despliegue en la nube
 
