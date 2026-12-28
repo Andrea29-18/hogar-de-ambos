@@ -63,12 +63,17 @@ func (s *Server) updatePlace(w http.ResponseWriter, r *http.Request) {
 	s.respondPantry(w, r, err, http.StatusOK)
 }
 
-func (s *Server) deletePlace(w http.ResponseWriter, r *http.Request) {
+// PUT /api/places/{id}/enabled  {"enabled": false} → deshabilitar (nunca se borra)
+func (s *Server) setPlaceEnabled(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	err := s.store.DeletePlace(r.Context(), userFrom(r.Context()).HouseholdID, id)
+	enabled, ok := decodeEnabled(w, r)
+	if !ok {
+		return
+	}
+	err := s.store.SetPlaceEnabled(r.Context(), userFrom(r.Context()).HouseholdID, id, enabled)
 	s.respondPantry(w, r, err, http.StatusOK)
 }
 

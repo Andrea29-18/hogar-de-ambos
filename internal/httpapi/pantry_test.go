@@ -133,10 +133,27 @@ func TestDespensa(t *testing.T) {
 		}
 	})
 
-	t.Run("borrar un lugar no borra sus productos", func(t *testing.T) {
-		e.do("DELETE", fmt.Sprintf("/api/places/%d", mueble.ID), "", nil, &p)
-		if len(p.Places) != 2 || len(p.Unplaced) != 1 || p.Unplaced[0].Name != "Focos" {
-			t.Errorf("lugares=%d sin lugar=%+v", len(p.Places), p.Unplaced)
+	t.Run("deshabilitar un lugar conserva sus productos", func(t *testing.T) {
+		path := fmt.Sprintf("/api/places/%d/enabled", mueble.ID)
+		if code := e.do("PUT", path, "", map[string]bool{"enabled": false}, &p); code != 200 {
+			t.Fatalf("deshabilitar = %d", code)
+		}
+		if len(p.Places) != 2 || len(p.DisabledPlaces) != 1 || p.DisabledPlaces[0].Name != "Mueble largo" {
+			t.Errorf("activos=%d deshabilitados=%+v", len(p.Places), p.DisabledPlaces)
+		}
+		if len(p.Unplaced) != 1 || p.Unplaced[0].Where != "Mueble largo (deshabilitado)" {
+			t.Errorf("sin lugar: %+v", p.Unplaced)
+		}
+		if code := e.do("POST", "/api/products", "", map[string]any{"name": "Pilas", "place_id": mueble.ID}, nil); code != 400 {
+			t.Errorf("agregar a lugar deshabilitado = %d, esperaba 400", code)
+		}
+
+		e.do("PUT", path, "", map[string]bool{"enabled": true}, &p)
+		if len(p.Places) != 3 || len(p.Unplaced) != 0 {
+			t.Errorf("al reactivar: activos=%d sin lugar=%d", len(p.Places), len(p.Unplaced))
+		}
+		if w := productByName(t, p, "Focos").Where; w != "Mueble largo" {
+			t.Errorf("focos quedó en %q", w)
 		}
 	})
 

@@ -35,7 +35,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/tasks", s.requireUser(s.listTasks))
 	mux.HandleFunc("POST /api/tasks", s.requireUser(s.createTask))
 	mux.HandleFunc("PUT /api/tasks/{id}", s.requireUser(s.updateTask))
-	mux.HandleFunc("DELETE /api/tasks/{id}", s.requireUser(s.deleteTask))
+	mux.HandleFunc("PUT /api/tasks/{id}/enabled", s.requireUser(s.setTaskEnabled))
 	mux.HandleFunc("POST /api/tasks/{id}/complete", s.requireUser(s.completeTask))
 	mux.HandleFunc("DELETE /api/completions/{id}", s.requireUser(s.undoCompletion))
 
@@ -43,7 +43,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/shopping", s.requireUser(s.getShopping))
 	mux.HandleFunc("POST /api/places", s.requireUser(s.createPlace))
 	mux.HandleFunc("PUT /api/places/{id}", s.requireUser(s.updatePlace))
-	mux.HandleFunc("DELETE /api/places/{id}", s.requireUser(s.deletePlace))
+	mux.HandleFunc("PUT /api/places/{id}/enabled", s.requireUser(s.setPlaceEnabled))
 	mux.HandleFunc("POST /api/places/{id}/spots", s.requireUser(s.createSpot))
 	mux.HandleFunc("PUT /api/spots/{id}", s.requireUser(s.updateSpot))
 	mux.HandleFunc("DELETE /api/spots/{id}", s.requireUser(s.deleteSpot))

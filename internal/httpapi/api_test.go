@@ -204,11 +204,50 @@ func TestTareas(t *testing.T) {
 		if updated.Points != 5 || updated.AssignedTo == nil || updated.AssignedTo.Name != "Beto" {
 			t.Errorf("editada: %+v", updated)
 		}
-		if code := e.do("DELETE", path, "", nil, nil); code != 204 {
-			t.Errorf("archivar = %d", code)
+	})
+
+	t.Run("deshabilitar y reactivar", func(t *testing.T) {
+		micro := find(t, tasks, "Limpiar el microondas")
+		enabled := fmt.Sprintf("/api/tasks/%d/enabled", micro.ID)
+
+		var before, active, disabled []store.Task
+		e.do("GET", "/api/tasks", "", nil, &before)
+
+		var res store.Task
+		if code := e.do("PUT", enabled, "", map[string]bool{"enabled": false}, &res); code != 200 || res.Enabled {
+			t.Fatalf("deshabilitar = %d, enabled=%v", code, res.Enabled)
 		}
-		if code := e.do("PUT", path, "", in, nil); code != 404 {
-			t.Errorf("editar archivada = %d, esperaba 404", code)
+		e.do("GET", "/api/tasks", "", nil, &active)
+		e.do("GET", "/api/tasks?disabled=1", "", nil, &disabled)
+		if len(active) != len(before)-1 || len(disabled) != 1 || disabled[0].ID != micro.ID {
+			t.Errorf("activas=%d (antes %d) deshabilitadas=%d", len(active), len(before), len(disabled))
+		}
+		complete := fmt.Sprintf("/api/tasks/%d/complete", micro.ID)
+		if code := e.do("POST", complete, "", nil, nil); code != 404 {
+			t.Errorf("completar deshabilitada = %d, esperaba 404", code)
+		}
+		if code := e.do("PUT", enabled, "", map[string]any{}, nil); code != 400 {
+			t.Errorf("sin campo enabled = %d, esperaba 400", code)
+		}
+
+		e.do("PUT", enabled, "", map[string]bool{"enabled": true}, &res)
+		if !res.Enabled {
+			t.Error("no se reactivó")
+		}
+		if code := e.do("POST", complete, "", nil, nil); code != 201 {
+			t.Errorf("completar reactivada = %d", code)
+		}
+	})
+
+	t.Run("robar una tarea asignada a otra persona", func(t *testing.T) {
+		cuarto := find(t, tasks, "Limpiar cuarto de Ana")
+		var res completeResp
+		path := fmt.Sprintf("/api/tasks/%d/complete", cuarto.ID)
+		if code := e.do("POST", path, beto.Email, nil, &res); code != 201 {
+			t.Fatalf("Beto haciendo el cuarto de Ana = %d", code)
+		}
+		if res.Task.LastDone == nil || res.Task.LastDone.By != "Beto" {
+			t.Errorf("los puntos deberían ser de Beto: %+v", res.Task.LastDone)
 		}
 	})
 

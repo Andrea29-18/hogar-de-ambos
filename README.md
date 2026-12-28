@@ -72,7 +72,7 @@ Variables de entorno (ver [`.env.example`](.env.example)):
 | `windows` | Basura: 1 vez entre semana y 1 el fin de semana | Una vez dentro de cada grupo de días de la semana (`0` = domingo) |
 | `on_demand` | Limpieza extra | Sin calendario; solo suma puntos |
 
-Una tarea que ya está hecha en su periodo no se puede marcar otra vez, para que no se acumulen puntos de más.
+Una tarea que ya está hecha en su periodo no se puede marcar otra vez, para que no se acumulen puntos de más. Cualquiera puede hacer una tarea asignada a otra persona ("robarla"): los puntos son de quien la hace.
 
 ## API
 
@@ -82,10 +82,11 @@ Todas las rutas `/api/*` requieren usuario (por ahora, el de desarrollo).
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| GET | `/api/tasks` | Tareas con su estado de hoy (atrasadas primero) |
+| GET | `/api/tasks` | Tareas activas con su estado de hoy (atrasadas primero) |
+| GET | `/api/tasks?disabled=1` | Tareas deshabilitadas |
 | POST | `/api/tasks` | Crear tarea |
-| PUT | `/api/tasks/{id}` | Editar tarea |
-| DELETE | `/api/tasks/{id}` | Archivar (conserva los puntos ya ganados) |
+| PUT | `/api/tasks/{id}` | Editar tarea (activa o deshabilitada) |
+| PUT | `/api/tasks/{id}/enabled` | `{enabled: false}` deshabilita, `true` reactiva. Las tareas nunca se borran |
 | POST | `/api/tasks/{id}/complete` | Marcar hecha → `{completion_id, task}`; `409` si ya estaba hecha |
 | DELETE | `/api/completions/{id}` | Deshacer un "hecho" propio de las últimas 24 h |
 
@@ -103,14 +104,15 @@ Ejemplo de tarea:
 
 ### Despensa
 
-Todo cambio responde con la despensa completa: `{places: [...], unplaced: [...]}`.
+Todo cambio responde con la despensa completa: `{places: [...], unplaced: [...], disabled_places: [...]}`.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
 | GET | `/api/pantry?q=azucar` | Despensa por lugar; con `q` busca ignorando acentos y mayúsculas |
 | GET | `/api/shopping` | Lista de compras: lo que queda poco o se acabó, agrupado por lugar |
 | POST | `/api/places` | Crear lugar `{name, description}` |
-| PUT / DELETE | `/api/places/{id}` | Editar o borrar lugar (sus productos quedan "sin lugar") |
+| PUT | `/api/places/{id}` | Editar lugar |
+| PUT | `/api/places/{id}/enabled` | Deshabilitar o reactivar. Sus productos se conservan y vuelven al reactivarlo |
 | POST | `/api/places/{id}/spots` | Agregar una ubicación al lugar `{name}` |
 | PUT / DELETE | `/api/spots/{id}` | Renombrar o borrar ubicación |
 | POST | `/api/products` | Crear producto `{name, place_id?, spot_id?, status?}` |

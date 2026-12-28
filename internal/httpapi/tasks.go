@@ -6,10 +6,12 @@ import (
 	"casa/internal/store"
 )
 
-// GET /api/tasks → todas las tareas con su estado de hoy, ya ordenadas.
+// GET /api/tasks            → tareas activas con su estado de hoy, ya ordenadas.
+// GET /api/tasks?disabled=1 → tareas deshabilitadas (para reactivarlas).
 func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	u := userFrom(r.Context())
-	ts, err := s.store.ListTasks(r.Context(), u.HouseholdID)
+	disabled := r.URL.Query().Get("disabled") == "1"
+	ts, err := s.store.ListTasks(r.Context(), u.HouseholdID, disabled)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -49,17 +51,40 @@ func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, t)
 }
 
-// DELETE /api/tasks/{id}
-func (s *Server) deleteTask(w http.ResponseWriter, r *http.Request) {
+// enabledInput es el cuerpo de PUT .../enabled. Puntero para distinguir
+// "no vino" (nil) de "vino false".
+type enabledInput struct {
+	Enabled *bool `json:"enabled"`
+}
+
+func decodeEnabled(w http.ResponseWriter, r *http.Request) (bool, bool) {
+	var in enabledInput
+	if !decode(w, r, &in) {
+		return false, false
+	}
+	if in.Enabled == nil {
+		writeError(w, http.StatusBadRequest, `falta "enabled": true o false`)
+		return false, false
+	}
+	return *in.Enabled, true
+}
+
+// PUT /api/tasks/{id}/enabled  {"enabled": false} → deshabilitar (nunca se borra)
+func (s *Server) setTaskEnabled(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	if err := s.store.ArchiveTask(r.Context(), userFrom(r.Context()).HouseholdID, id); err != nil {
+	enabled, ok := decodeEnabled(w, r)
+	if !ok {
+		return
+	}
+	t, err := s.store.SetTaskEnabled(r.Context(), userFrom(r.Context()).HouseholdID, id, enabled)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writeJSON(w, http.StatusOK, t)
 }
 
 // POST /api/tasks/{id}/complete → {completion_id, task}

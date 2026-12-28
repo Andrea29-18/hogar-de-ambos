@@ -34,7 +34,7 @@ var Tasks = []Task{
 		Schedule: schedule.Schedule{Kind: schedule.TimesPerDay, TimesPerDay: 2}},
 	{Name: "Trapear la casa", Points: 3,
 		Instructions: "Agua caliente + vinagre + aromatizante.",
-		Schedule:     every(7)},
+		Schedule:     every(1)}, // diario
 	{Name: "Limpiar cristales y ventanas", Points: 2, Schedule: every(7)},
 	{Name: "Lavar ropa", Points: 3,
 		Schedule: schedule.Schedule{Kind: schedule.Interval, EveryDays: 3, GraceDays: 1}},

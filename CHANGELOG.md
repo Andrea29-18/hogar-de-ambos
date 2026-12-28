@@ -27,6 +27,17 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## [Sin publicar]
 
+### Cambiado
+
+- Las tareas y los lugares de la despensa ya no se borran: se **deshabilitan** y se pueden reactivar (`PUT .../enabled`). Se conserva su historial y sus puntos. Reemplaza a `DELETE /api/tasks/{id}` y `DELETE /api/places/{id}`.
+- Los productos de un lugar deshabilitado aparecen en `unplaced` indicando dónde estaban, y vuelven a su lugar al reactivarlo.
+- "Trapear la casa" pasa a ser diario en las tareas iniciales.
+
+### Agregado
+
+- `GET /api/tasks?disabled=1` para ver las tareas deshabilitadas, y `disabled_places` en la respuesta de la despensa.
+- Pruebas de "robar" tareas: quien hace una tarea asignada a otra persona se lleva los puntos.
+
 ## [0.1.0] - 2026-12-28
 
 ### Agregado

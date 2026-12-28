@@ -40,14 +40,16 @@ type Place struct {
 	ID          int64     `json:"id"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
+	Enabled     bool      `json:"enabled"`
 	Spots       []Spot    `json:"spots"`
 	Products    []Product `json:"products"`
 }
 
 // Pantry es la despensa completa, agrupada por lugar.
 type Pantry struct {
-	Places   []Place   `json:"places"`
-	Unplaced []Product `json:"unplaced"` // productos cuyo lugar se borró
+	Places         []Place   `json:"places"`          // lugares activos con sus productos
+	Unplaced       []Product `json:"unplaced"`        // sin lugar, o cuyo lugar está deshabilitado
+	DisabledPlaces []Place   `json:"disabled_places"` // para poder reactivarlos (sin productos)
 }
 
 // ── Lectura ───────────────────────────────────────────────────────────
@@ -71,23 +73,35 @@ func (s *Store) Shopping(ctx context.Context, hh int64) (Pantry, error) {
 // keep es una función que se pasa como parámetro: decide qué productos entran.
 func (s *Store) loadPantry(ctx context.Context, hh int64, prune bool, keep func(Product) bool) (Pantry, error) {
 	// Slices vacíos (no nil) para que el JSON diga [] y no null.
-	out := Pantry{Places: []Place{}, Unplaced: []Product{}}
+	out := Pantry{Places: []Place{}, Unplaced: []Product{}, DisabledPlaces: []Place{}}
 
 	rows, err := s.db.Query(ctx,
-		`SELECT id, name, description FROM places WHERE household_id = $1 ORDER BY sort, id`, hh)
+		`SELECT id, name, description, NOT disabled FROM places WHERE household_id = $1 ORDER BY sort, id`, hh)
 	if err != nil {
 		return out, err
 	}
-	out.Places, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Place, error) {
+	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Place, error) {
 		p := Place{Spots: []Spot{}, Products: []Product{}}
-		return p, r.Scan(&p.ID, &p.Name, &p.Description)
+		return p, r.Scan(&p.ID, &p.Name, &p.Description, &p.Enabled)
 	})
 	if err != nil {
 		return out, err
 	}
-	idx := make(map[int64]int, len(out.Places)) // id del lugar → posición
-	for i, p := range out.Places {
-		idx[p.ID] = i
+	for _, p := range all {
+		if p.Enabled {
+			out.Places = append(out.Places, p)
+		} else {
+			out.DisabledPlaces = append(out.DisabledPlaces, p)
+		}
+	}
+	// id del lugar → puntero al lugar dentro de out. Los slices ya no crecen,
+	// así que los punteros siguen siendo válidos.
+	byID := make(map[int64]*Place, len(all))
+	for i := range out.Places {
+		byID[out.Places[i].ID] = &out.Places[i]
+	}
+	for i := range out.DisabledPlaces {
+		byID[out.DisabledPlaces[i].ID] = &out.DisabledPlaces[i]
 	}
 
 	rows, err = s.db.Query(ctx, `
@@ -103,8 +117,8 @@ func (s *Store) loadPantry(ctx context.Context, hh int64, prune bool, keep func(
 		placeID int64
 	)
 	_, err = pgx.ForEachRow(rows, []any{&sp.ID, &sp.Name, &placeID}, func() error {
-		i := idx[placeID]
-		out.Places[i].Spots = append(out.Places[i].Spots, sp) // se agrega una copia de sp
+		pl := byID[placeID]
+		pl.Spots = append(pl.Spots, sp) // se agrega una copia de sp
 		spotName[sp.ID] = sp.Name
 		return nil
 	})
@@ -139,12 +153,18 @@ func (s *Store) loadPantry(ctx context.Context, hh int64, prune bool, keep func(
 			out.Unplaced = append(out.Unplaced, p)
 			continue
 		}
-		i := idx[*p.PlaceID]
-		p.Where = out.Places[i].Name
+		pl := byID[*p.PlaceID]
+		if !pl.Enabled {
+			// No se pierde: aparece aparte, diciendo dónde estaba.
+			p.Where = pl.Name + " (deshabilitado)"
+			out.Unplaced = append(out.Unplaced, p)
+			continue
+		}
+		p.Where = pl.Name
 		if p.SpotID != nil {
 			p.Where += " › " + spotName[*p.SpotID]
 		}
-		out.Places[i].Products = append(out.Places[i].Products, p)
+		pl.Products = append(pl.Products, p)
 	}
 
 	if prune {
@@ -193,10 +213,11 @@ func (s *Store) UpdatePlace(ctx context.Context, hh, id int64, in PlaceInput) er
 	return affected(tag.RowsAffected(), err)
 }
 
-// DeletePlace borra el lugar y sus ubicaciones. Los productos NO se borran:
-// quedan "Sin lugar" (ON DELETE SET NULL en el esquema).
-func (s *Store) DeletePlace(ctx context.Context, hh, id int64) error {
-	tag, err := s.db.Exec(ctx, `DELETE FROM places WHERE id = $1 AND household_id = $2`, id, hh)
+// SetPlaceEnabled deshabilita o reactiva un lugar. Los lugares no se borran:
+// sus productos y ubicaciones se conservan y vuelven al reactivarlo.
+func (s *Store) SetPlaceEnabled(ctx context.Context, hh, id int64, enabled bool) error {
+	tag, err := s.db.Exec(ctx,
+		`UPDATE places SET disabled = $3 WHERE id = $1 AND household_id = $2`, id, hh, !enabled)
 	return affected(tag.RowsAffected(), err)
 }
 
@@ -311,10 +332,13 @@ func (s *Store) prepareProduct(ctx context.Context, hh int64, in *ProductInput) 
 	}
 
 	if in.SpotID != nil {
-		var placeID int64
+		var (
+			placeID  int64
+			disabled bool
+		)
 		err := s.db.QueryRow(ctx, `
-			SELECT s.place_id FROM spots s JOIN places p ON p.id = s.place_id
-			WHERE s.id = $1 AND p.household_id = $2`, *in.SpotID, hh).Scan(&placeID)
+			SELECT s.place_id, p.disabled FROM spots s JOIN places p ON p.id = s.place_id
+			WHERE s.id = $1 AND p.household_id = $2`, *in.SpotID, hh).Scan(&placeID, &disabled)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return invalid("esa ubicación no existe")
 		}
@@ -324,19 +348,26 @@ func (s *Store) prepareProduct(ctx context.Context, hh int64, in *ProductInput) 
 		if in.PlaceID != nil && *in.PlaceID != placeID {
 			return invalid("esa ubicación no pertenece a ese lugar")
 		}
+		if disabled {
+			return invalid("ese lugar está deshabilitado")
+		}
 		in.PlaceID = &placeID
 		return nil
 	}
 
 	if in.PlaceID != nil {
-		var ok bool
-		if err := s.db.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM places WHERE id = $1 AND household_id = $2)`, *in.PlaceID, hh,
-		).Scan(&ok); err != nil {
+		var disabled bool
+		err := s.db.QueryRow(ctx,
+			`SELECT disabled FROM places WHERE id = $1 AND household_id = $2`, *in.PlaceID, hh,
+		).Scan(&disabled)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return invalid("ese lugar no existe")
+		}
+		if err != nil {
 			return err
 		}
-		if !ok {
-			return invalid("ese lugar no existe")
+		if disabled {
+			return invalid("ese lugar está deshabilitado")
 		}
 	}
 	return nil

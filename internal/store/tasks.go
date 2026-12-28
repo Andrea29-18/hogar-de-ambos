@@ -33,6 +33,7 @@ type Task struct {
 	Points       int               `json:"points"`
 	Schedule     schedule.Schedule `json:"schedule"`
 	AssignedTo   *Person           `json:"assigned_to"` // puntero: puede ser null
+	Enabled      bool              `json:"enabled"`
 	Status       schedule.Status   `json:"status"`
 	LastDone     *LastDone         `json:"last_done"`
 }
@@ -67,12 +68,15 @@ func (in *TaskInput) normalize() error {
 
 // ── Lectura ───────────────────────────────────────────────────────────
 
-func (s *Store) ListTasks(ctx context.Context, hh int64) ([]Task, error) {
-	return s.loadTasks(ctx, s.db, hh, nil)
+// ListTasks devuelve las tareas activas, o con disabled=true las deshabilitadas
+// (para poder volver a activarlas).
+func (s *Store) ListTasks(ctx context.Context, hh int64, disabled bool) ([]Task, error) {
+	return s.loadTasks(ctx, s.db, hh, nil, &disabled)
 }
 
+// GetTask devuelve la tarea esté activa o no.
 func (s *Store) GetTask(ctx context.Context, hh, id int64) (Task, error) {
-	ts, err := s.loadTasks(ctx, s.db, hh, &id)
+	ts, err := s.loadTasks(ctx, s.db, hh, &id, nil)
 	if err != nil {
 		return Task{}, err
 	}
@@ -82,16 +86,18 @@ func (s *Store) GetTask(ctx context.Context, hh, id int64) (Task, error) {
 	return ts[0], nil
 }
 
-// loadTasks lee las tareas (todas, o solo `only`) y calcula su estado.
-func (s *Store) loadTasks(ctx context.Context, q querier, hh int64, only *int64) ([]Task, error) {
+// loadTasks lee las tareas y calcula su estado. Filtros opcionales (nil = sin
+// filtro): only = solo esa tarea; disabled = solo activas o solo deshabilitadas.
+func (s *Store) loadTasks(ctx context.Context, q querier, hh int64, only *int64, disabled *bool) ([]Task, error) {
 	rows, err := q.Query(ctx, `
 		SELECT t.id, t.name, t.instructions, t.points, t.schedule_kind,
 		       COALESCE(t.every_days, 0), t.grace_days, COALESCE(t.times_per_day, 0), t.windows,
-		       u.id, u.name
+		       u.id, u.name, NOT t.disabled
 		FROM tasks t
 		LEFT JOIN users u ON u.id = t.assigned_to
-		WHERE t.household_id = $1 AND NOT t.archived
-		  AND ($2::bigint IS NULL OR t.id = $2)`, hh, only)
+		WHERE t.household_id = $1
+		  AND ($2::bigint IS NULL OR t.id = $2)
+		  AND ($3::boolean IS NULL OR t.disabled = $3)`, hh, only, disabled)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +134,7 @@ func scanTask(row pgx.CollectableRow) (Task, error) {
 	)
 	err := row.Scan(&t.ID, &t.Name, &t.Instructions, &t.Points, &kind,
 		&t.Schedule.EveryDays, &t.Schedule.GraceDays, &t.Schedule.TimesPerDay, &windows,
-		&uid, &uname)
+		&uid, &uname, &t.Enabled)
 	if err != nil {
 		return t, err
 	}
@@ -227,7 +233,7 @@ func (s *Store) UpdateTask(ctx context.Context, hh, id int64, in TaskInput) (Tas
 	tag, err := s.db.Exec(ctx, `
 		UPDATE tasks SET name = $3, instructions = $4, points = $5, schedule_kind = $6,
 		       every_days = $7, grace_days = $8, times_per_day = $9, windows = $10, assigned_to = $11
-		WHERE id = $1 AND household_id = $2 AND NOT archived`,
+		WHERE id = $1 AND household_id = $2`, // también se editan las deshabilitadas
 		id, hh, in.Name, in.Instructions, in.Points, string(in.Schedule.Kind),
 		c.everyDays, c.graceDays, c.timesPerDay, c.windows, in.AssignedTo)
 	if err != nil {
@@ -239,17 +245,15 @@ func (s *Store) UpdateTask(ctx context.Context, hh, id int64, in TaskInput) (Tas
 	return s.GetTask(ctx, hh, id)
 }
 
-// ArchiveTask "borra" la tarea sin perder sus puntos de meses pasados.
-func (s *Store) ArchiveTask(ctx context.Context, hh, id int64) error {
+// SetTaskEnabled deshabilita o reactiva una tarea. Las tareas nunca se
+// borran: así se conservan sus puntos de meses pasados.
+func (s *Store) SetTaskEnabled(ctx context.Context, hh, id int64, enabled bool) (Task, error) {
 	tag, err := s.db.Exec(ctx,
-		`UPDATE tasks SET archived = true WHERE id = $1 AND household_id = $2 AND NOT archived`, id, hh)
-	if err != nil {
-		return err
+		`UPDATE tasks SET disabled = $3 WHERE id = $1 AND household_id = $2`, id, hh, !enabled)
+	if err := affected(tag.RowsAffected(), err); err != nil {
+		return Task{}, err
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.GetTask(ctx, hh, id)
 }
 
 // Complete registra que userID hizo la tarea y devuelve el id del registro
@@ -265,7 +269,7 @@ func (s *Store) Complete(ctx context.Context, hh, taskID, userID int64) (int64, 
 	// el segundo espera al primero y luego ve que ya está hecha.
 	var points int
 	err = tx.QueryRow(ctx,
-		`SELECT points FROM tasks WHERE id = $1 AND household_id = $2 AND NOT archived FOR UPDATE`,
+		`SELECT points FROM tasks WHERE id = $1 AND household_id = $2 AND NOT disabled FOR UPDATE`,
 		taskID, hh).Scan(&points)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, ErrNotFound
@@ -274,7 +278,9 @@ func (s *Store) Complete(ctx context.Context, hh, taskID, userID int64) (int64, 
 		return 0, err
 	}
 
-	ts, err := s.loadTasks(ctx, tx, hh, &taskID)
+	// Cualquiera puede hacer cualquier tarea, aunque esté asignada a otra
+	// persona ("robarla"): los puntos son de quien la hace.
+	ts, err := s.loadTasks(ctx, tx, hh, &taskID, nil)
 	if err != nil {
 		return 0, err
 	}
