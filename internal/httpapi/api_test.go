@@ -261,6 +261,49 @@ func TestTareas(t *testing.T) {
 		}
 	})
 
+	t.Run("tomar una actividad", func(t *testing.T) {
+		estufa := find(t, tasks, "Lavar la estufa completa")
+		claim := fmt.Sprintf("/api/tasks/%d/claim", estufa.ID)
+		complete := fmt.Sprintf("/api/tasks/%d/complete", estufa.ID)
+
+		var got store.Task
+		if code := e.do("POST", claim, beto.Email, nil, &got); code != 200 {
+			t.Fatalf("Beto toma la estufa = %d", code)
+		}
+		if got.ClaimedBy == nil || got.ClaimedBy.ID != beto.ID {
+			t.Fatalf("claimed_by = %+v", got.ClaimedBy)
+		}
+		if code := e.do("POST", claim, beto.Email, nil, nil); code != 200 {
+			t.Errorf("tomarla otra vez uno mismo = %d, esperaba 200", code)
+		}
+		if code := e.do("POST", claim, ana.Email, nil, nil); code != 409 {
+			t.Errorf("Ana toma la de Beto = %d, esperaba 409", code)
+		}
+
+		// Ana se la roba: el claim de Beto deja de contar...
+		var res completeResp
+		if code := e.do("POST", complete, ana.Email, nil, &res); code != 201 {
+			t.Fatalf("Ana la hace = %d", code)
+		}
+		if res.Task.ClaimedBy != nil {
+			t.Errorf("después de hacerla sigue tomada por %+v", res.Task.ClaimedBy)
+		}
+		if code := e.do("POST", claim, ana.Email, nil, nil); code != 409 {
+			t.Errorf("tomar una ya hecha = %d, esperaba 409", code)
+		}
+		// ...pero si Ana deshace su "Hecho", vuelve a ser de Beto.
+		var after struct{ Task store.Task }
+		e.do("DELETE", fmt.Sprintf("/api/completions/%d", res.CompletionID), ana.Email, nil, &after)
+		if after.Task.ClaimedBy == nil || after.Task.ClaimedBy.ID != beto.ID {
+			t.Errorf("después de deshacer claimed_by = %+v", after.Task.ClaimedBy)
+		}
+
+		cuarto := find(t, tasks, "Limpiar cuarto de Ana")
+		if code := e.do("POST", fmt.Sprintf("/api/tasks/%d/claim", cuarto.ID), beto.Email, nil, nil); code != 409 {
+			t.Errorf("tomar una asignada = %d, esperaba 409", code)
+		}
+	})
+
 	t.Run("otro hogar no ve mis tareas", func(t *testing.T) {
 		otro, _, _ := setup(t)
 		path := fmt.Sprintf("/api/tasks/%d/complete", ropa.ID)

@@ -107,6 +107,22 @@ func (s *Server) completeTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"completion_id": cid, "task": t})
 }
 
+// POST /api/tasks/{id}/claim → "yo me encargo". No hay forma de soltarla:
+// dura hasta que alguien la hace.
+func (s *Server) claimTask(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	u := userFrom(r.Context())
+	t, err := s.store.Claim(r.Context(), u.HouseholdID, id, u.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, t)
+}
+
 // DELETE /api/completions/{id} → deshace un "Hecho" propio de las últimas 24 h.
 func (s *Server) undoCompletion(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)

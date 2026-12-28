@@ -17,7 +17,9 @@ import (
 // el código HTTP (404, 409...).
 var (
 	ErrNotFound    = errors.New("no encontrado")
-	ErrAlreadyDone = errors.New("esta tarea ya está hecha en este periodo")
+	ErrAlreadyDone = errors.New("esta actividad ya está hecha en este periodo")
+	ErrAssigned    = errors.New("esta actividad está asignada; no se puede tomar")
+	ErrClaimed     = errors.New("esta actividad ya la tomó otra persona")
 )
 
 // ValidationError: datos inválidos que mandó el usuario (→ HTTP 400).

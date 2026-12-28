@@ -30,7 +30,7 @@ documento en el mismo commit que la migración.
 | Realización | `completion` · tabla `completions` | Registro de que un integrante hizo una actividad. Guarda los puntos que valía en ese momento. |
 | Robar | — | Hacer una actividad asignada a otro integrante. Es válido: los puntos son de quien la hace. |
 | Deshabilitada | `disabled` | Actividad que ya no aplica. No se borra: conserva su historial y se puede reactivar. |
-| Tomar *(planeado)* | `claim` | Que un integrante se haga responsable de una actividad sin asignar. No se puede soltar. |
+| Tomar | `claim`, `claimed_by` | Que un integrante se haga responsable de una actividad sin asignar. No se puede soltar: dura hasta que alguien la hace. Si ese "hecho" se deshace, vuelve a contar. |
 | Penalización *(planeado)* | `penalty` | Puntos que se restan cuando una actividad se atrasa. |
 
 **Tipos de frecuencia** (`schedule_kind`):
@@ -89,6 +89,7 @@ erDiagram
     users ||--o{ sessions : "inicia"
     users ||--o{ completions : "realiza"
     users |o--o{ tasks : "asignada a"
+    users |o--o{ tasks : "tomada por"
     tasks ||--o{ completions : "se registra en"
     places ||--o{ spots : "se divide en"
     places |o--o{ products : "guarda"
@@ -144,6 +145,8 @@ Convenciones:
 | `times_per_day` | INT | sí | | Solo `times_per_day`: veces por día (1–10) |
 | `windows` | JSONB | sí | | Solo `windows`: grupos de días de la semana, `0` = domingo. Ej. `[[1,2,3,4,5],[6,0]]` |
 | `assigned_to` | BIGINT | sí | | Integrante asignado → `users.id` (si se borra, queda sin asignar) |
+| `claimed_by` | BIGINT | sí | | Integrante que la tomó → `users.id` (si se borra, queda sin tomar). Se borra al asignarla |
+| `claimed_at` | TIMESTAMPTZ | sí | | Cuándo la tomó. La toma ya no cuenta si hay una realización posterior |
 | `disabled` | BOOLEAN | no | `false` | Deshabilitada: no aparece ni se puede realizar |
 | `created_at` | TIMESTAMPTZ | no | `now()` | Fecha de creación |
 
