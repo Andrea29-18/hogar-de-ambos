@@ -10,6 +10,10 @@ import (
 // GET /api/tasks?disabled=1 → tareas deshabilitadas (para reactivarlas).
 func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	u := userFrom(r.Context())
+	if err := s.store.ApplyPenalties(r.Context(), u.HouseholdID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	disabled := r.URL.Query().Get("disabled") == "1"
 	ts, err := s.store.ListTasks(r.Context(), u.HouseholdID, disabled)
 	if err != nil {
@@ -105,6 +109,41 @@ func (s *Server) completeTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"completion_id": cid, "task": t})
+}
+
+// GET /api/penalties?month=2026-12 → penalizaciones del mes (por defecto, el actual).
+func (s *Server) listPenalties(w http.ResponseWriter, r *http.Request) {
+	u := userFrom(r.Context())
+	month, ok := parseMonth(w, r.URL.Query().Get("month"))
+	if !ok {
+		return
+	}
+	if err := s.store.ApplyPenalties(r.Context(), u.HouseholdID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	ps, err := s.store.Penalties(r.Context(), u.HouseholdID, month)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, ps)
+}
+
+// POST /api/tasks/{id}/claim → "yo me encargo". No hay forma de soltarla:
+// dura hasta que alguien la hace.
+func (s *Server) claimTask(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	u := userFrom(r.Context())
+	t, err := s.store.Claim(r.Context(), u.HouseholdID, id, u.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, t)
 }
 
 // DELETE /api/completions/{id} → deshace un "Hecho" propio de las últimas 24 h.

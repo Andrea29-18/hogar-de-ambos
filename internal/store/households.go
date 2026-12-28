@@ -52,7 +52,7 @@ func (s *Store) CreateHousehold(ctx context.Context, name string, members []NewU
 	for _, t := range seed.Tasks {
 		in := TaskInput{Name: t.Name, Instructions: t.Instructions, Points: t.Points, Schedule: t.Schedule}
 		if !t.PerUser {
-			if _, err := insertTask(ctx, tx, hh, in); err != nil {
+			if _, err := s.insertTask(ctx, tx, hh, in); err != nil {
 				return nil, fmt.Errorf("tarea %q: %w", t.Name, err)
 			}
 			continue
@@ -62,7 +62,7 @@ func (s *Store) CreateHousehold(ctx context.Context, name string, members []NewU
 			mine := in // copia del struct (en Go asignar un struct copia sus valores)
 			mine.Name = t.Name + " de " + u.Name
 			mine.AssignedTo = &u.ID
-			if _, err := insertTask(ctx, tx, hh, mine); err != nil {
+			if _, err := s.insertTask(ctx, tx, hh, mine); err != nil {
 				return nil, fmt.Errorf("tarea %q: %w", mine.Name, err)
 			}
 		}

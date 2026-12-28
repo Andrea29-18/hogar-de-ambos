@@ -37,7 +37,7 @@ var Tasks = []Task{
 		Schedule:     every(1)}, // diario
 	{Name: "Limpiar cristales y ventanas", Points: 2, Schedule: every(7)},
 	{Name: "Lavar ropa", Points: 3,
-		Schedule: schedule.Schedule{Kind: schedule.Interval, EveryDays: 3, GraceDays: 1}},
+		Schedule: every(3)},
 	{Name: "Regar las plantas", Points: 1,
 		Instructions: "Depende del clima: si hace mucho calor, revisar antes.",
 		Schedule:     every(20)},

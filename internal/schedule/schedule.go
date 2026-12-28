@@ -33,7 +33,6 @@ const (
 type Schedule struct {
 	Kind        Kind             `json:"kind"`
 	EveryDays   int              `json:"every_days,omitempty"`    // Interval
-	GraceDays   int              `json:"grace_days,omitempty"`    // Interval: tolerancia antes de "atrasada" (ropa: 3 + 1)
 	TimesPerDay int              `json:"times_per_day,omitempty"` // TimesPerDay
 	Windows     [][]time.Weekday `json:"windows,omitempty"`       // Windows
 }
@@ -59,14 +58,15 @@ type Status struct {
 	Needed int `json:"needed"`
 }
 
-// Evaluate calcula el estado. completions son las veces que se hizo,
-// y now es "ahora"; ambos ya deben venir en la zona horaria de la casa.
-func Evaluate(s Schedule, completions []time.Time, now time.Time) Status {
+// Evaluate calcula el estado. completions son las veces que se hizo, created
+// cuándo se creó la actividad (puede ir vacío) y now es "ahora"; todo ya en la
+// zona horaria de la casa.
+func Evaluate(s Schedule, completions []time.Time, created, now time.Time) Status {
 	today := civil(now)
 
 	switch s.Kind {
 	case Interval:
-		return evalInterval(s, completions, today)
+		return evalInterval(s, completions, created, today)
 	case TimesPerDay:
 		n := 0
 		for _, c := range completions {
@@ -86,9 +86,16 @@ func Evaluate(s Schedule, completions []time.Time, now time.Time) Status {
 	}
 }
 
-func evalInterval(s Schedule, completions []time.Time, today time.Time) Status {
+func evalInterval(s Schedule, completions []time.Time, created, today time.Time) Status {
 	if len(completions) == 0 {
-		return Status{State: Due, Needed: 1} // nunca se ha hecho: toca ya
+		// Nunca se ha hecho: toca ya, y se atrasa (y penaliza, ver Missed)
+		// cuando pasa un periodo completo desde que se creó.
+		if !created.IsZero() {
+			if dueIn := s.EveryDays - days(civil(created), today); dueIn < 0 {
+				return Status{State: Overdue, DueIn: dueIn, Needed: 1}
+			}
+		}
+		return Status{State: Due, Needed: 1}
 	}
 	last := civil(slices.MaxFunc(completions, func(a, b time.Time) int { return a.Compare(b) }))
 	dueIn := s.EveryDays - days(last, today)
@@ -99,7 +106,7 @@ func evalInterval(s Schedule, completions []time.Time, today time.Time) Status {
 		st.State, st.Count = Done, 1
 	case dueIn > 0:
 		st.State = Upcoming
-	case dueIn >= -s.GraceDays:
+	case dueIn == 0:
 		st.State = Due
 	default:
 		st.State = Overdue

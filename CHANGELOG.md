@@ -6,23 +6,17 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## Pendiente para el MVP
 
-- **Login:** las cuentas se crean a mano con un comando; cada persona puede cambiar su contraseña después de entrar. Sin registro abierto.
-- **Competencia mensual:** puntos por persona; cada quien define su propio premio si gana; historial de meses ganados, perdidos y empatados (resumen anual tipo "wrapped").
-- **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz.
+- **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz, y la vista del historial anual ("wrapped"). *(La API ya los da.)*
 - **Robar actividades:** cualquiera puede hacer una actividad asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
-- **Tomar actividades:** una actividad sin asignar se puede "tomar". Una vez tomada no se puede soltar, para no esquivar la penalización.
-- **Penalización por actividades atrasadas:** resta los puntos que vale la actividad cuando se atrasa, y otra vez por cada periodo que sigue sin hacerse. Las actividades diarias penalizan el doble. Si la actividad estaba asignada o tomada, se penaliza solo a esa persona; si nadie la tomó, se penaliza a todas.
-- **La frecuencia es el mínimo:** hacer una actividad antes de tiempo no penaliza, y se puede hacer las veces que se quiera.
 - **Interfaz web instalable (PWA)** en el celular, sin tienda de apps.
 - **Notificaciones push** (Android):
   - Diario a las 6:00: las actividades del día.
   - Domingo a las 12:00: las actividades de la semana.
+  - Diario a las 20:00: recordatorio si quedó algo pendiente del día.
+  - Aviso anticipado: "en 3 días toca…", para las actividades de cada N días (como no hay tolerancia, sirve para planearlas).
+  - "Se acabó un producto": aviso a la otra persona cuando alguien marca un producto como agotado.
+  - Día 1 de cada mes: cierre del mes con quién ganó y su premio.
 - **Despliegue:** API en Render y PostgreSQL en Neon (planes gratuitos); avisos programados con GitHub Actions.
-
-## Por definir
-
-- Si "tomar" una actividad dura hasta hacerla o es permanente, y si después de 3 periodos de atraso se reasigna sola.
-- Avisos extra: recordatorio nocturno, "se acabó un producto" y cierre de mes.
 
 ## Ideas para después del MVP
 
@@ -30,8 +24,29 @@ Todos los cambios importantes del proyecto. Formato basado en
 - Cantidades y fechas de caducidad en la despensa.
 - Correo como canal extra de avisos.
 - Dominio propio.
+- Reasignar una actividad atrasada 3 periodos a quien menos actividades lleva en el mes, para "apoyarla".
 
 ## [Sin publicar]
+
+## [0.3.0] - 2026-12-28
+
+### Cambiado
+
+- **Sin tolerancia:** se quitó `grace_days`. Una actividad de "cada N días" vence justo a los N días y al día siguiente ya está atrasada (y penaliza). "Lavar ropa" queda cada 3 días. Migración `0006_no_grace`.
+- Una actividad de "cada N días" que nunca se ha hecho pasa a "atrasada" cuando se cumple un periodo desde que se creó.
+- Los mensajes de error de la API dicen "actividad" en lugar de "tarea".
+- Sin `DEV_USER_EMAIL`, todas las rutas `/api/*` piden sesión. El modo desarrollo solo se usa cuando no hay cookie.
+
+### Agregado
+
+- **Competencia mensual:** `GET /api/scoreboard?month=AAAA-MM` da el marcador (puntos ganados, penalizaciones, total, premio y resultado de cada quien); `PUT /api/me/prize` elige el premio propio para este mes o el siguiente; `GET /api/history?year=AAAA` da los meses cerrados y cuántos ganó, perdió y empató cada quien. Migración `0007_prizes_per_user` (un premio por integrante).
+- **Penalizaciones por actividades atrasadas:** cuando vence un periodo sin hacerse se restan los puntos de la actividad (el doble si es diaria), y otra vez por cada periodo más. Se le cobran a la persona asignada, a la que la tomó o, si nadie, a todas. Hacerla antes de tiempo nunca penaliza, y el día en que se crea o se reactiva tampoco; deshacer un "hecho" vuelve a revisar ese día. Se revisan solas al consultar (`GET /api/tasks`, `GET /api/penalties?month=AAAA-MM`). Migración `0005_penalties`.
+- **Tomar actividades:** `POST /api/tasks/{id}/claim` ("yo me encargo"). No se puede soltar: dura hasta que alguien la hace (si otra persona se la roba, deja de contar; si se deshace ese "hecho", vuelve). No se pueden tomar las asignadas, las que ya tomó otra persona ni las ya hechas en el periodo (`409`). Las actividades traen `claimed_by`. Migración `0004_claims`.
+- **Login con sesión en cookie:** `POST /api/login`, `POST /api/logout` y `PUT /api/me/password` (pide la contraseña actual y cierra las sesiones de los demás dispositivos). Contraseñas con bcrypt; la sesión dura 90 días y se renueva con el uso; 5 intentos fallidos por correo bloquean el login 15 minutos.
+- Comando `cmd/admin` para crear un hogar con sus cuentas (`hogar`) y restablecer contraseñas (`contrasena`); imprime contraseñas temporales. No hay registro abierto.
+- Las cuentas de demostración (`devseed`) tienen la contraseña `demo-1234`.
+- Skill `/retomar` en `.claude/skills/` para recuperar el contexto del proyecto en una conversación nueva.
+- git-flow AVH instalado y configurado (`main`, `develop`, prefijos estándar y tags `v`); la skill `git-flow` ahora usa sus comandos.
 
 ## [0.2.0] - 2026-12-28
 

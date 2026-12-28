@@ -25,13 +25,13 @@ documento en el mismo commit que la migración.
 | Instrucciones | `instructions` | Cómo se hace esa actividad en este hogar. |
 | Puntos | `points` | Valor de la actividad (1–10) según su esfuerzo. Cuentan para la competencia. |
 | Frecuencia | `schedule` | Regla que dice cada cuándo toca una actividad. Es el **mínimo**: hacerla antes no penaliza. |
-| Tolerancia | `grace_days` | Días extra antes de que una actividad pase a "atrasada" (ropa: cada 3 días, tolerancia 1). |
 | Asignada | `assigned_to` | Integrante responsable fijo de la actividad (por ejemplo, el cuarto de cada quien). |
 | Realización | `completion` · tabla `completions` | Registro de que un integrante hizo una actividad. Guarda los puntos que valía en ese momento. |
 | Robar | — | Hacer una actividad asignada a otro integrante. Es válido: los puntos son de quien la hace. |
 | Deshabilitada | `disabled` | Actividad que ya no aplica. No se borra: conserva su historial y se puede reactivar. |
-| Tomar *(planeado)* | `claim` | Que un integrante se haga responsable de una actividad sin asignar. No se puede soltar. |
-| Penalización *(planeado)* | `penalty` | Puntos que se restan cuando una actividad se atrasa. |
+| Tomar | `claim`, `claimed_by` | Que un integrante se haga responsable de una actividad sin asignar. No se puede soltar: dura hasta que alguien la hace. Si ese "hecho" se deshace, vuelve a contar. |
+| Penalización | `penalty` · tabla `penalties` | Puntos que se restan cuando vence un periodo de la actividad sin hacerse: sus puntos, el doble si es diaria, y otra vez por cada periodo más. Se le cobra a la persona asignada, a la que la tomó o, si nadie, a todas. |
+| Diaria | `IsDaily` | Actividad de cada día (`interval` cada 1 día, o `times_per_day`). Penaliza el doble. |
 
 **Tipos de frecuencia** (`schedule_kind`):
 
@@ -46,7 +46,7 @@ documento en el mismo commit que la migración.
 
 | Término | Valor | Significado |
 |---|---|---|
-| Atrasada | `overdue` | Se pasó de su frecuencia más la tolerancia |
+| Atrasada | `overdue` | Ya pasó el día en que le tocaba (no hay tolerancia) |
 | Toca hoy | `due` | Ya le toca |
 | Hecha | `done` | Ya se hizo en el periodo actual |
 | Próxima | `upcoming` | Todavía no toca (`due_in` dice en cuántos días) |
@@ -56,8 +56,11 @@ documento en el mismo commit que la migración.
 
 | Término | En el código | Definición |
 |---|---|---|
-| Marcador | — | Puntos de cada integrante en el mes en curso. |
-| Premio | `prize` · tabla `prizes` | Lo que pide un integrante si gana el mes. *(Hoy es uno por hogar; pasará a uno por integrante.)* |
+| Marcador | `Scoreboard` | Puntos de cada integrante en un mes: ganados por actividades hechas menos penalizaciones. Se calcula, no se guarda. |
+| Premio | `prize` · tabla `prizes` | Lo que elige cada integrante para sí si gana el mes. |
+| Resultado | `result`: `won`, `lost`, `tied` | Gana quien tiene más puntos; si varias personas empatan arriba, empatan; las demás pierden. En el mes en curso dice cómo va. |
+| Mes cerrado | `closed` | Mes que ya terminó: su resultado ya no cambia. |
+| Historial ("wrapped") | `History` | Meses cerrados de un año y cuántos ganó, perdió y empató cada integrante. |
 
 ### Despensa
 
@@ -85,11 +88,14 @@ erDiagram
     households ||--o{ tasks : "tiene"
     households ||--o{ places : "tiene"
     households ||--o{ products : "tiene"
-    households ||--o{ prizes : "tiene"
+    users ||--o{ prizes : "elige"
     users ||--o{ sessions : "inicia"
     users ||--o{ completions : "realiza"
     users |o--o{ tasks : "asignada a"
+    users |o--o{ tasks : "tomada por"
     tasks ||--o{ completions : "se registra en"
+    tasks ||--o{ penalties : "genera"
+    users ||--o{ penalties : "recibe"
     places ||--o{ spots : "se divide en"
     places |o--o{ products : "guarda"
     spots |o--o{ products : "guarda"
@@ -118,7 +124,7 @@ Convenciones:
 | `household_id` | BIGINT | no | | Hogar al que pertenece → `households.id` (si se borra el hogar, se borra) |
 | `name` | TEXT | no | | Nombre visible |
 | `email` | TEXT | no | | Correo para iniciar sesión. **Único**, en minúsculas |
-| `password_hash` | TEXT | no | | Hash de la contraseña; nunca la contraseña en claro |
+| `password_hash` | TEXT | no | | Hash bcrypt de la contraseña; nunca la contraseña en claro. `!` = cuenta sin contraseña (no puede entrar) |
 | `created_at` | TIMESTAMPTZ | no | `now()` | Fecha de alta |
 
 ### `sessions`: sesiones
@@ -127,7 +133,7 @@ Convenciones:
 |---|---|---|---|---|
 | `token_hash` | BYTEA | no | | Hash del token de sesión (PK). El token en claro solo lo tiene el navegador |
 | `user_id` | BIGINT | no | | Integrante → `users.id` (si se borra, se borra) |
-| `expires_at` | TIMESTAMPTZ | no | | Vencimiento |
+| `expires_at` | TIMESTAMPTZ | no | | Vencimiento: 90 días después del login. Se renueva al usarla cuando le queda menos de la mitad |
 
 ### `tasks`: actividades
 
@@ -140,11 +146,13 @@ Convenciones:
 | `points` | INT | no | `1` | Puntos, de 1 a 10 |
 | `schedule_kind` | TEXT | no | | Tipo de frecuencia: `interval`, `times_per_day`, `windows`, `on_demand` |
 | `every_days` | INT | sí | | Solo `interval`: cada cuántos días (1–365) |
-| `grace_days` | INT | no | `0` | Solo `interval`: tolerancia en días (0 a `every_days`) |
 | `times_per_day` | INT | sí | | Solo `times_per_day`: veces por día (1–10) |
 | `windows` | JSONB | sí | | Solo `windows`: grupos de días de la semana, `0` = domingo. Ej. `[[1,2,3,4,5],[6,0]]` |
 | `assigned_to` | BIGINT | sí | | Integrante asignado → `users.id` (si se borra, queda sin asignar) |
+| `claimed_by` | BIGINT | sí | | Integrante que la tomó → `users.id` (si se borra, queda sin tomar). Se borra al asignarla |
+| `claimed_at` | TIMESTAMPTZ | sí | | Cuándo la tomó. La toma ya no cuenta si hay una realización posterior |
 | `disabled` | BOOLEAN | no | `false` | Deshabilitada: no aparece ni se puede realizar |
+| `penalized_until` | DATE | no | `CURRENT_DATE` | Último día ya revisado en busca de atrasos. Empieza en el día de creación (o de reactivación), que nunca penaliza. Deshacer un "hecho" lo regresa a la víspera de ese día |
 | `created_at` | TIMESTAMPTZ | no | `now()` | Fecha de creación |
 
 Las columnas de frecuencia que no corresponden al tipo quedan en `NULL`.
@@ -161,15 +169,28 @@ Las columnas de frecuencia que no corresponden al tipo quedan en `NULL`.
 
 Índices: `(task_id, done_at DESC)` para "¿cuándo se hizo por última vez?" y `(user_id, done_at)` para el marcador del mes.
 
+### `penalties`: penalizaciones
+
+| Columna | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `id` | BIGSERIAL | no | autoincremental | Identificador (PK) |
+| `task_id` | BIGINT | no | | Actividad atrasada → `tasks.id` |
+| `user_id` | BIGINT | no | | A quién se le resta → `users.id` |
+| `day` | DATE | no | | Día en que venció el periodo sin hacerse; decide a qué mes cuenta |
+| `points` | INT | no | | Puntos que se restan (positivo), fijados en ese momento |
+| `created_at` | TIMESTAMPTZ | no | `now()` | Cuándo se registró |
+
+Único: `(task_id, user_id, day)`, para no cobrar dos veces lo mismo. Índice `(user_id, day)` para el marcador del mes. Se generan al consultar actividades o penalizaciones, revisando los días que ya terminaron (hasta ayer).
+
 ### `prizes`: premios
 
 | Columna | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `household_id` | BIGINT | no | | Hogar → `households.id` |
+| `user_id` | BIGINT | no | | Quién lo eligió → `users.id` (si se borra, se borra) |
 | `month` | DATE | no | | Primer día del mes al que aplica |
-| `description` | TEXT | no | | Qué se gana |
+| `description` | TEXT | no | | Qué quiere si gana (hasta 200 caracteres) |
 
-PK: `(household_id, month)`. *Cambio planeado: agregar `user_id` para que cada integrante defina su propio premio.*
+PK: `(user_id, month)`. Solo se puede elegir para el mes en curso o el siguiente.
 
 ### `places`: lugares
 

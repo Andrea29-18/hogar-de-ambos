@@ -18,6 +18,8 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"casa/internal/db"
 	"casa/internal/httpapi"
 	"casa/internal/seed"
@@ -29,7 +31,17 @@ type env struct {
 	srv *httptest.Server
 }
 
+// setup crea un hogar nuevo (Ana y Beto) y una API en modo desarrollo que
+// actúa como Ana; con X-Dev-User se actúa como otra persona.
 func setup(t *testing.T) (env, []store.User, *store.Store) {
+	t.Helper()
+	pool, st, users := newHousehold(t)
+	srv := httptest.NewServer(httpapi.New(pool, st, users[0].Email).Routes())
+	t.Cleanup(srv.Close)
+	return env{t, srv}, users, st
+}
+
+func newHousehold(t *testing.T) (*pgxpool.Pool, *store.Store, []store.User) {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -56,9 +68,7 @@ func setup(t *testing.T) (env, []store.User, *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(httpapi.New(pool, st, users[0].Email).Routes())
-	t.Cleanup(srv.Close)
-	return env{t, srv}, users, st
+	return pool, st, users
 }
 
 // do hace una petición como `as` (email) y decodifica la respuesta en out.
@@ -248,6 +258,49 @@ func TestTareas(t *testing.T) {
 		}
 		if res.Task.LastDone == nil || res.Task.LastDone.By != "Beto" {
 			t.Errorf("los puntos deberían ser de Beto: %+v", res.Task.LastDone)
+		}
+	})
+
+	t.Run("tomar una actividad", func(t *testing.T) {
+		estufa := find(t, tasks, "Lavar la estufa completa")
+		claim := fmt.Sprintf("/api/tasks/%d/claim", estufa.ID)
+		complete := fmt.Sprintf("/api/tasks/%d/complete", estufa.ID)
+
+		var got store.Task
+		if code := e.do("POST", claim, beto.Email, nil, &got); code != 200 {
+			t.Fatalf("Beto toma la estufa = %d", code)
+		}
+		if got.ClaimedBy == nil || got.ClaimedBy.ID != beto.ID {
+			t.Fatalf("claimed_by = %+v", got.ClaimedBy)
+		}
+		if code := e.do("POST", claim, beto.Email, nil, nil); code != 200 {
+			t.Errorf("tomarla otra vez uno mismo = %d, esperaba 200", code)
+		}
+		if code := e.do("POST", claim, ana.Email, nil, nil); code != 409 {
+			t.Errorf("Ana toma la de Beto = %d, esperaba 409", code)
+		}
+
+		// Ana se la roba: el claim de Beto deja de contar...
+		var res completeResp
+		if code := e.do("POST", complete, ana.Email, nil, &res); code != 201 {
+			t.Fatalf("Ana la hace = %d", code)
+		}
+		if res.Task.ClaimedBy != nil {
+			t.Errorf("después de hacerla sigue tomada por %+v", res.Task.ClaimedBy)
+		}
+		if code := e.do("POST", claim, ana.Email, nil, nil); code != 409 {
+			t.Errorf("tomar una ya hecha = %d, esperaba 409", code)
+		}
+		// ...pero si Ana deshace su "Hecho", vuelve a ser de Beto.
+		var after struct{ Task store.Task }
+		e.do("DELETE", fmt.Sprintf("/api/completions/%d", res.CompletionID), ana.Email, nil, &after)
+		if after.Task.ClaimedBy == nil || after.Task.ClaimedBy.ID != beto.ID {
+			t.Errorf("después de deshacer claimed_by = %+v", after.Task.ClaimedBy)
+		}
+
+		cuarto := find(t, tasks, "Limpiar cuarto de Ana")
+		if code := e.do("POST", fmt.Sprintf("/api/tasks/%d/claim", cuarto.ID), beto.Email, nil, nil); code != 409 {
+			t.Errorf("tomar una asignada = %d, esperaba 409", code)
 		}
 	})
 
