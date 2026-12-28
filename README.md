@@ -1,0 +1,161 @@
+# Hogar de ambos
+
+App para organizar las tareas de la casa en equipo, entre las personas que viven en ella.
+
+- **Tareas que se repiten solas.** Cada tarea tiene su frecuencia y la app dice qué toca hoy, qué está atrasado y qué ya se hizo. Nadie tiene que acordarse ni recordárselo a nadie.
+- **Instrucciones por tarea.** Cómo se limpia cada cosa ("agua caliente + vinagre + aromatizante").
+- **Competencia mensual.** Cada tarea vale puntos según su esfuerzo; quien junte menos en el mes paga el premio que acordaron. *(En desarrollo.)*
+- **Despensa con ubicación.** Cada producto sabe en qué lugar y en qué parte está ("Refri › Puerta"), y si hay, queda poco o se acabó. Con eso se arma sola la lista de compras.
+
+> **Estado:** el backend (API) funciona y tiene pruebas. Faltan el login, la competencia, la interfaz web (PWA) y los recordatorios. Ver [Plan](#plan).
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| API | Go: `net/http` de la librería estándar + [pgx](https://github.com/jackc/pgx) |
+| Base de datos | PostgreSQL (migraciones SQL embebidas en el binario) |
+| Interfaz | React + TypeScript como PWA *(pendiente)* |
+| Desarrollo | Docker Compose: no necesitas Go ni Postgres instalados |
+
+## Empezar
+
+Requisitos: [Docker](https://docs.docker.com/get-docker/) con Compose.
+
+```sh
+git clone <url-del-repo> hogar-de-ambos
+cd hogar-de-ambos
+docker compose up -d                                    # Postgres + API en http://localhost:8080
+docker compose run --rm api go run ./cmd/devseed        # hogar de demostración (Ana y Beto)
+curl http://localhost:8080/api/tasks                    # tareas de hoy
+```
+
+La primera vez tarda un poco más porque descarga las imágenes y las dependencias de Go.
+
+Para correr cualquier comando de Go dentro del contenedor:
+
+```sh
+./scripts/go.sh test ./...        # Linux / macOS
+.\scripts\go.ps1 test ./...       # Windows (PowerShell)
+```
+
+> **Login:** todavía no existe. En desarrollo, la API actúa como el usuario de `DEV_USER_EMAIL` (`ana@demo.local`). Para probar como la otra persona, manda el header `X-Dev-User: beto@demo.local`.
+
+## Configuración
+
+Variables de entorno (ver [`.env.example`](.env.example)):
+
+| Variable | Por defecto | Qué es |
+|---|---|---|
+| `PORT` | `8080` | Puerto HTTP |
+| `DATABASE_URL` | Postgres local de Compose | Conexión a PostgreSQL |
+| `APP_TIMEZONE` | `America/Mexico_City` | Zona horaria del hogar (define cuándo empieza "hoy") |
+| `DEV_USER_EMAIL` | vacío | **Solo desarrollo:** actúa como este usuario sin login |
+| `TEST_DATABASE_URL` | vacío | Base para las pruebas de integración; si falta, esas pruebas se saltan |
+
+## Pruebas
+
+```sh
+./scripts/go.sh test ./...
+```
+
+- `internal/schedule`: lógica de frecuencias, sin base de datos.
+- `internal/store`: utilidades (búsqueda sin acentos).
+- `internal/httpapi`: integración por HTTP contra Postgres real, en la base `casa_test`, separada de la de desarrollo.
+
+## Cómo funcionan las frecuencias
+
+| Tipo | Ejemplo | Regla |
+|---|---|---|
+| `interval` | Lavar ropa cada 3 días (±1) | Toca `every_days` después de la última vez; pasa a "atrasada" después de `grace_days` |
+| `times_per_day` | Barrer 2 veces al día | Se reinicia cada día |
+| `windows` | Basura: 1 vez entre semana y 1 el fin de semana | Una vez dentro de cada grupo de días de la semana (`0` = domingo) |
+| `on_demand` | Limpieza extra | Sin calendario; solo suma puntos |
+
+Una tarea que ya está hecha en su periodo no se puede marcar otra vez, para que no se acumulen puntos de más.
+
+## API
+
+Todas las rutas `/api/*` requieren usuario (por ahora, el de desarrollo).
+
+### Tareas
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/api/tasks` | Tareas con su estado de hoy (atrasadas primero) |
+| POST | `/api/tasks` | Crear tarea |
+| PUT | `/api/tasks/{id}` | Editar tarea |
+| DELETE | `/api/tasks/{id}` | Archivar (conserva los puntos ya ganados) |
+| POST | `/api/tasks/{id}/complete` | Marcar hecha → `{completion_id, task}`; `409` si ya estaba hecha |
+| DELETE | `/api/completions/{id}` | Deshacer un "hecho" propio de las últimas 24 h |
+
+Ejemplo de tarea:
+
+```json
+{
+  "name": "Lavar ropa",
+  "instructions": "Separar blanca y de color.",
+  "points": 3,
+  "schedule": { "kind": "interval", "every_days": 3, "grace_days": 1 },
+  "assigned_to": null
+}
+```
+
+### Despensa
+
+Todo cambio responde con la despensa completa: `{places: [...], unplaced: [...]}`.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/api/pantry?q=azucar` | Despensa por lugar; con `q` busca ignorando acentos y mayúsculas |
+| GET | `/api/shopping` | Lista de compras: lo que queda poco o se acabó, agrupado por lugar |
+| POST | `/api/places` | Crear lugar `{name, description}` |
+| PUT / DELETE | `/api/places/{id}` | Editar o borrar lugar (sus productos quedan "sin lugar") |
+| POST | `/api/places/{id}/spots` | Agregar una ubicación al lugar `{name}` |
+| PUT / DELETE | `/api/spots/{id}` | Renombrar o borrar ubicación |
+| POST | `/api/products` | Crear producto `{name, place_id?, spot_id?, status?}` |
+| PUT | `/api/products/{id}` | Cambiar nombre o lugar |
+| PUT | `/api/products/{id}/status` | `{status: "ok" \| "low" \| "out"}`: hay, queda poco, se acabó |
+| DELETE | `/api/products/{id}` | Borrar producto |
+
+## Arquitectura
+
+Capas simples, al estilo idiomático de Go:
+
+```
+httpapi (HTTP)  ──►  store (SQL)  ──►  PostgreSQL
+      │                  │
+      └────────►  schedule (dominio puro)
+```
+
+- `schedule` es el núcleo: decide si una tarea toca, está atrasada o está hecha. No depende de nada del proyecto, por eso se prueba sin base de datos.
+- `store` es el único paquete que escribe SQL. `httpapi` traduce HTTP ⇄ llamadas al store y errores ⇄ códigos HTTP.
+- No hay interfaces "por si acaso": se agregan donde se consumen, cuando hacen falta.
+
+## Estructura
+
+```
+cmd/server/          API
+cmd/devseed/         hogar de demostración para desarrollo
+internal/config/     variables de entorno
+internal/db/         conexión y migraciones (migrations/*.sql)
+internal/schedule/   lógica pura de frecuencias: ¿toca, atrasada o hecha?
+internal/seed/       tareas y lugares iniciales de un hogar nuevo
+internal/store/      acceso a datos (el único paquete con SQL)
+internal/httpapi/    handlers HTTP
+```
+
+## Plan
+
+1. ✅ Esqueleto, base de datos y lógica de frecuencias
+2. ✅ API de tareas
+3. ✅ API de despensa y lista de compras
+4. Login (una cuenta por persona) y competencia mensual con premio
+5. Interfaz web instalable (PWA)
+6. Notificaciones push y despliegue en la nube
+
+Detalle de cambios y pendientes en [CHANGELOG.md](CHANGELOG.md).
+
+## Licencia
+
+[MIT](LICENSE)

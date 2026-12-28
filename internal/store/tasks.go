@@ -1,0 +1,366 @@
+package store
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+
+	"casa/internal/schedule"
+)
+
+type Person struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type LastDone struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+}
+
+// Task es una tarea tal como la ve la app: con su estado de hoy ya calculado.
+type Task struct {
+	ID           int64             `json:"id"`
+	Name         string            `json:"name"`
+	Instructions string            `json:"instructions"`
+	Points       int               `json:"points"`
+	Schedule     schedule.Schedule `json:"schedule"`
+	AssignedTo   *Person           `json:"assigned_to"` // puntero: puede ser null
+	Status       schedule.Status   `json:"status"`
+	LastDone     *LastDone         `json:"last_done"`
+}
+
+// TaskInput es lo que se recibe al crear o editar una tarea.
+type TaskInput struct {
+	Name         string            `json:"name"`
+	Instructions string            `json:"instructions"`
+	Points       int               `json:"points"`
+	Schedule     schedule.Schedule `json:"schedule"`
+	AssignedTo   *int64            `json:"assigned_to"`
+}
+
+// normalize limpia espacios y valida. Recibe un puntero (*TaskInput)
+// porque modifica el struct original.
+func (in *TaskInput) normalize() error {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Instructions = strings.TrimSpace(in.Instructions)
+	switch {
+	case in.Name == "" || utf8.RuneCountInString(in.Name) > 80:
+		return invalid("el nombre debe tener entre 1 y 80 caracteres")
+	case utf8.RuneCountInString(in.Instructions) > 2000:
+		return invalid("las instrucciones pueden tener hasta 2000 caracteres")
+	case in.Points < 1 || in.Points > 10:
+		return invalid("los puntos van de 1 a 10")
+	}
+	if err := in.Schedule.Validate(); err != nil {
+		return invalid("frecuencia: %v", err)
+	}
+	return nil
+}
+
+// ── Lectura ───────────────────────────────────────────────────────────
+
+func (s *Store) ListTasks(ctx context.Context, hh int64) ([]Task, error) {
+	return s.loadTasks(ctx, s.db, hh, nil)
+}
+
+func (s *Store) GetTask(ctx context.Context, hh, id int64) (Task, error) {
+	ts, err := s.loadTasks(ctx, s.db, hh, &id)
+	if err != nil {
+		return Task{}, err
+	}
+	if len(ts) == 0 {
+		return Task{}, ErrNotFound
+	}
+	return ts[0], nil
+}
+
+// loadTasks lee las tareas (todas, o solo `only`) y calcula su estado.
+func (s *Store) loadTasks(ctx context.Context, q querier, hh int64, only *int64) ([]Task, error) {
+	rows, err := q.Query(ctx, `
+		SELECT t.id, t.name, t.instructions, t.points, t.schedule_kind,
+		       COALESCE(t.every_days, 0), t.grace_days, COALESCE(t.times_per_day, 0), t.windows,
+		       u.id, u.name
+		FROM tasks t
+		LEFT JOIN users u ON u.id = t.assigned_to
+		WHERE t.household_id = $1 AND NOT t.archived
+		  AND ($2::bigint IS NULL OR t.id = $2)`, hh, only)
+	if err != nil {
+		return nil, err
+	}
+	tasks, err := pgx.CollectRows(rows, scanTask)
+	if err != nil || len(tasks) == 0 {
+		return tasks, err
+	}
+
+	hist, err := s.history(ctx, q, hh, only)
+	if err != nil {
+		return nil, err
+	}
+
+	now := s.now()
+	for i := range tasks {
+		t := &tasks[i] // puntero al elemento para modificarlo en el slice
+		var times []time.Time
+		if h := hist[t.ID]; h != nil {
+			times, t.LastDone = h.times, h.last
+		}
+		t.Status = schedule.Evaluate(t.Schedule, times, now)
+	}
+	sortTasks(tasks)
+	return tasks, nil
+}
+
+func scanTask(row pgx.CollectableRow) (Task, error) {
+	var (
+		t       Task
+		kind    string
+		windows []byte
+		uid     *int64 // LEFT JOIN: puede venir NULL
+		uname   *string
+	)
+	err := row.Scan(&t.ID, &t.Name, &t.Instructions, &t.Points, &kind,
+		&t.Schedule.EveryDays, &t.Schedule.GraceDays, &t.Schedule.TimesPerDay, &windows,
+		&uid, &uname)
+	if err != nil {
+		return t, err
+	}
+	t.Schedule.Kind = schedule.Kind(kind)
+	if windows != nil {
+		if err := json.Unmarshal(windows, &t.Schedule.Windows); err != nil {
+			return t, err
+		}
+	}
+	if uid != nil {
+		t.AssignedTo = &Person{ID: *uid, Name: *uname}
+	}
+	return t, nil
+}
+
+type history struct {
+	times []time.Time
+	last  *LastDone
+}
+
+// history trae, por tarea, la última vez que se hizo + todo lo de los
+// últimos 7 días (lo que necesitan "barrer 2 al día" y las ventanas semanales).
+func (s *Store) history(ctx context.Context, q querier, hh int64, only *int64) (map[int64]*history, error) {
+	since := startOfDay(s.now()).AddDate(0, 0, -7)
+	rows, err := q.Query(ctx, `
+		SELECT task_id, done_at, name FROM (
+			SELECT c.task_id, c.done_at, u.name,
+			       row_number() OVER (PARTITION BY c.task_id ORDER BY c.done_at DESC) AS rn
+			FROM completions c
+			JOIN tasks t ON t.id = c.task_id
+			JOIN users u ON u.id = c.user_id
+			WHERE t.household_id = $1 AND ($2::bigint IS NULL OR t.id = $2)
+		) x
+		WHERE rn = 1 OR done_at >= $3`, hh, only, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[int64]*history{}
+	for rows.Next() {
+		var (
+			id int64
+			at time.Time
+			by string
+		)
+		if err := rows.Scan(&id, &at, &by); err != nil {
+			return nil, err
+		}
+		at = at.In(s.loc)
+		h := out[id]
+		if h == nil {
+			h = &history{}
+			out[id] = h
+		}
+		h.times = append(h.times, at)
+		if h.last == nil || at.After(h.last.At) {
+			h.last = &LastDone{At: at, By: by}
+		}
+	}
+	return out, rows.Err()
+}
+
+// sortTasks: atrasadas, luego las de hoy, hechas, próximas y a demanda.
+func sortTasks(ts []Task) {
+	rank := map[schedule.State]int{
+		schedule.Overdue: 0, schedule.Due: 1, schedule.Done: 2, schedule.Upcoming: 3, schedule.Optional: 4,
+	}
+	slices.SortFunc(ts, func(a, b Task) int {
+		return cmp.Or( // cmp.Or devuelve la primera comparación distinta de 0
+			cmp.Compare(rank[a.Status.State], rank[b.Status.State]),
+			cmp.Compare(a.Status.DueIn, b.Status.DueIn),
+			strings.Compare(a.Name, b.Name),
+		)
+	})
+}
+
+// ── Escritura ─────────────────────────────────────────────────────────
+
+func (s *Store) CreateTask(ctx context.Context, hh int64, in TaskInput) (Task, error) {
+	id, err := insertTask(ctx, s.db, hh, in)
+	if err != nil {
+		return Task{}, err
+	}
+	return s.GetTask(ctx, hh, id)
+}
+
+func (s *Store) UpdateTask(ctx context.Context, hh, id int64, in TaskInput) (Task, error) {
+	if err := in.normalize(); err != nil {
+		return Task{}, err
+	}
+	if err := checkAssignee(ctx, s.db, hh, in.AssignedTo); err != nil {
+		return Task{}, err
+	}
+	c := columnsOf(in.Schedule)
+	tag, err := s.db.Exec(ctx, `
+		UPDATE tasks SET name = $3, instructions = $4, points = $5, schedule_kind = $6,
+		       every_days = $7, grace_days = $8, times_per_day = $9, windows = $10, assigned_to = $11
+		WHERE id = $1 AND household_id = $2 AND NOT archived`,
+		id, hh, in.Name, in.Instructions, in.Points, string(in.Schedule.Kind),
+		c.everyDays, c.graceDays, c.timesPerDay, c.windows, in.AssignedTo)
+	if err != nil {
+		return Task{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return Task{}, ErrNotFound
+	}
+	return s.GetTask(ctx, hh, id)
+}
+
+// ArchiveTask "borra" la tarea sin perder sus puntos de meses pasados.
+func (s *Store) ArchiveTask(ctx context.Context, hh, id int64) error {
+	tag, err := s.db.Exec(ctx,
+		`UPDATE tasks SET archived = true WHERE id = $1 AND household_id = $2 AND NOT archived`, id, hh)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// Complete registra que userID hizo la tarea y devuelve el id del registro
+// (para poder deshacerlo).
+func (s *Store) Complete(ctx context.Context, hh, taskID, userID int64) (int64, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+
+	// FOR UPDATE bloquea la fila: si los dos celulares tocan "Hecho" a la vez,
+	// el segundo espera al primero y luego ve que ya está hecha.
+	var points int
+	err = tx.QueryRow(ctx,
+		`SELECT points FROM tasks WHERE id = $1 AND household_id = $2 AND NOT archived FOR UPDATE`,
+		taskID, hh).Scan(&points)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, err
+	}
+
+	ts, err := s.loadTasks(ctx, tx, hh, &taskID)
+	if err != nil {
+		return 0, err
+	}
+	// Evita sumar puntos de más: barrer 3 veces, lavar ropa 2 veces el mismo día...
+	if ts[0].Status.State == schedule.Done {
+		return 0, ErrAlreadyDone
+	}
+
+	var id int64
+	if err := tx.QueryRow(ctx,
+		`INSERT INTO completions (task_id, user_id, points) VALUES ($1, $2, $3) RETURNING id`,
+		taskID, userID, points).Scan(&id); err != nil {
+		return 0, err
+	}
+	return id, tx.Commit(ctx)
+}
+
+// Undo borra un registro propio de las últimas 24 h ("se me fue el dedo").
+// Devuelve el id de la tarea.
+func (s *Store) Undo(ctx context.Context, hh, completionID, userID int64) (int64, error) {
+	var taskID int64
+	err := s.db.QueryRow(ctx, `
+		DELETE FROM completions c USING tasks t
+		WHERE c.id = $1 AND t.id = c.task_id AND t.household_id = $2
+		  AND c.user_id = $3 AND c.done_at > now() - interval '24 hours'
+		RETURNING c.task_id`, completionID, hh, userID).Scan(&taskID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return taskID, err
+}
+
+// ── Ayudantes ─────────────────────────────────────────────────────────
+
+func insertTask(ctx context.Context, q querier, hh int64, in TaskInput) (int64, error) {
+	if err := in.normalize(); err != nil {
+		return 0, err
+	}
+	if err := checkAssignee(ctx, q, hh, in.AssignedTo); err != nil {
+		return 0, err
+	}
+	c := columnsOf(in.Schedule)
+	var id int64
+	err := q.QueryRow(ctx, `
+		INSERT INTO tasks (household_id, name, instructions, points, schedule_kind,
+		                   every_days, grace_days, times_per_day, windows, assigned_to)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+		hh, in.Name, in.Instructions, in.Points, string(in.Schedule.Kind),
+		c.everyDays, c.graceDays, c.timesPerDay, c.windows, in.AssignedTo).Scan(&id)
+	return id, err
+}
+
+func checkAssignee(ctx context.Context, q querier, hh int64, uid *int64) error {
+	if uid == nil {
+		return nil
+	}
+	var ok bool
+	if err := q.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND household_id = $2)`, *uid, hh,
+	).Scan(&ok); err != nil {
+		return err
+	}
+	if !ok {
+		return invalid("la persona asignada no es de este hogar")
+	}
+	return nil
+}
+
+// scheduleCols: solo se guardan las columnas del tipo de frecuencia elegido;
+// las demás quedan en NULL (un puntero nil se guarda como NULL).
+type scheduleCols struct {
+	everyDays, timesPerDay *int
+	graceDays              int
+	windows                any
+}
+
+func columnsOf(s schedule.Schedule) scheduleCols {
+	var c scheduleCols
+	switch s.Kind {
+	case schedule.Interval:
+		c.everyDays, c.graceDays = &s.EveryDays, s.GraceDays
+	case schedule.TimesPerDay:
+		c.timesPerDay = &s.TimesPerDay
+	case schedule.Windows:
+		b, _ := json.Marshal(s.Windows) // [][]Weekday siempre se puede serializar
+		c.windows = string(b)
+	}
+	return c
+}

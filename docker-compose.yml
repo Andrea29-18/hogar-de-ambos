@@ -1,0 +1,41 @@
+# Desarrollo local:  docker compose up
+# Go y Postgres corren en contenedores: no hace falta instalar nada más que Docker.
+# Las credenciales de aquí son solo para desarrollo local.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: casa
+      POSTGRES_PASSWORD: casa
+      POSTGRES_DB: casa
+    ports:
+      - "5433:5432" # 5433 para no chocar con otro Postgres que tengas
+    volumes:
+      - casa-db:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U casa"]
+      interval: 2s
+      retries: 15
+
+  api:
+    image: golang:1.27
+    working_dir: /src
+    command: go run ./cmd/server
+    environment:
+      DATABASE_URL: postgres://casa:casa@db:5432/casa?sslmode=disable
+      APP_TIMEZONE: America/Mexico_City
+      DEV_USER_EMAIL: ana@demo.local # solo desarrollo (sin login todavía); lo crea cmd/devseed
+      TEST_DATABASE_URL: postgres://casa:casa@db:5432/casa_test?sslmode=disable
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/src
+      - casa-gocache:/root/go # cache de módulos: no se descargan cada vez
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  casa-db:
+  casa-gocache:

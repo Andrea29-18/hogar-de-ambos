@@ -1,0 +1,40 @@
+# Changelog
+
+Todos los cambios importantes del proyecto. Formato basado en
+[Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con
+[SemVer](https://semver.org/lang/es/).
+
+## Pendiente para el MVP
+
+- **Login:** las cuentas se crean a mano con un comando; cada persona puede cambiar su contraseña después de entrar. Sin registro abierto.
+- **Competencia mensual:** puntos por persona; cada quien define su propio premio si gana; historial de meses ganados, perdidos y empatados (resumen anual tipo "wrapped").
+- **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz.
+- **Robar tareas:** cualquiera puede hacer una tarea asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
+- **Interfaz web instalable (PWA)** en el celular, sin tienda de apps.
+- **Notificaciones push** (Android).
+- **Despliegue en la nube** con dominio gratuito.
+
+## Por definir
+
+- Regla de "mínimo una vez al mes" para todas las tareas y qué pasa si no se cumple.
+
+## Ideas para después del MVP
+
+- App nativa (por ejemplo, con Capacitor).
+- Cantidades y fechas de caducidad en la despensa.
+- Correo como canal extra de avisos.
+- Dominio propio.
+
+## [Sin publicar]
+
+## [0.1.0] - 2026-12-28
+
+### Agregado
+
+- Esqueleto de la API en Go (`net/http` + `pgx`), configuración por variables de entorno y apagado ordenado.
+- Esquema de PostgreSQL con migraciones embebidas: hogares, usuarios, sesiones, tareas, registros de tareas hechas, premios, lugares, ubicaciones y productos.
+- Lógica de frecuencias (`internal/schedule`): cada N días con tolerancia, N veces al día, ventanas de días de la semana y a demanda.
+- API de tareas: listar con el estado de hoy, crear, editar, archivar, marcar como hecha (sin duplicar puntos en el mismo periodo) y deshacer en las primeras 24 h.
+- API de despensa: lugares, ubicaciones y productos con estado (hay / queda poco / se acabó), búsqueda sin acentos y lista de compras agrupada por lugar.
+- Tareas y lugares iniciales para un hogar nuevo, y comando `devseed` con un hogar de demostración.
+- Entorno de desarrollo con Docker Compose; pruebas unitarias y de integración contra Postgres.
