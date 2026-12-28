@@ -55,7 +55,7 @@ func TestEvaluate(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := Evaluate(tc.s, tc.done, tc.now)
+			got := Evaluate(tc.s, tc.done, time.Time{}, tc.now)
 			if got.State != tc.state || got.DueIn != tc.dueIn {
 				t.Errorf("got %s (dueIn %d), want %s (dueIn %d)", got.State, got.DueIn, tc.state, tc.dueIn)
 			}
@@ -64,7 +64,7 @@ func TestEvaluate(t *testing.T) {
 }
 
 func TestBarrerProgreso(t *testing.T) {
-	got := Evaluate(Schedule{Kind: TimesPerDay, TimesPerDay: 2}, []time.Time{d(21)}, d(21))
+	got := Evaluate(Schedule{Kind: TimesPerDay, TimesPerDay: 2}, []time.Time{d(21)}, time.Time{}, d(21))
 	if got.Count != 1 || got.Needed != 2 {
 		t.Errorf("got %d/%d, want 1/2", got.Count, got.Needed)
 	}

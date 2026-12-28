@@ -38,7 +38,8 @@ type Task struct {
 	Status       schedule.Status   `json:"status"`
 	LastDone     *LastDone         `json:"last_done"`
 
-	claimedAt time.Time // sin exportar: no sale en el JSON
+	claimedAt time.Time // sin exportar: no salen en el JSON
+	createdAt time.Time
 }
 
 // TaskInput es lo que se recibe al crear o editar una tarea.
@@ -95,7 +96,7 @@ func (s *Store) loadTasks(ctx context.Context, q querier, hh int64, only *int64,
 	rows, err := q.Query(ctx, `
 		SELECT t.id, t.name, t.instructions, t.points, t.schedule_kind,
 		       COALESCE(t.every_days, 0), t.grace_days, COALESCE(t.times_per_day, 0), t.windows,
-		       u.id, u.name, NOT t.disabled, c.id, c.name, t.claimed_at
+		       u.id, u.name, NOT t.disabled, c.id, c.name, t.claimed_at, t.created_at
 		FROM tasks t
 		LEFT JOIN users u ON u.id = t.assigned_to
 		LEFT JOIN users c ON c.id = t.claimed_by
@@ -122,7 +123,7 @@ func (s *Store) loadTasks(ctx context.Context, q querier, hh int64, only *int64,
 		if h := hist[t.ID]; h != nil {
 			times, t.LastDone = h.times, h.last
 		}
-		t.Status = schedule.Evaluate(t.Schedule, times, now)
+		t.Status = schedule.Evaluate(t.Schedule, times, t.createdAt.In(s.loc), now)
 		// El claim deja de contar en cuanto alguien hace la actividad.
 		if t.ClaimedBy != nil && t.LastDone != nil && !t.LastDone.At.Before(t.claimedAt) {
 			t.ClaimedBy = nil
@@ -145,15 +146,12 @@ func scanTask(row pgx.CollectableRow) (Task, error) {
 	)
 	err := row.Scan(&t.ID, &t.Name, &t.Instructions, &t.Points, &kind,
 		&t.Schedule.EveryDays, &t.Schedule.GraceDays, &t.Schedule.TimesPerDay, &windows,
-		&uid, &uname, &t.Enabled, &cid, &cname, &cat)
+		&uid, &uname, &t.Enabled, &cid, &cname, &cat, &t.createdAt)
 	if err != nil {
 		return t, err
 	}
-	t.Schedule.Kind = schedule.Kind(kind)
-	if windows != nil {
-		if err := json.Unmarshal(windows, &t.Schedule.Windows); err != nil {
-			return t, err
-		}
+	if err := parseSchedule(&t.Schedule, kind, windows); err != nil {
+		return t, err
 	}
 	if uid != nil {
 		t.AssignedTo = &Person{ID: *uid, Name: *uname}
@@ -162,6 +160,15 @@ func scanTask(row pgx.CollectableRow) (Task, error) {
 		t.claimedAt = *cat
 	}
 	return t, nil
+}
+
+// parseSchedule completa lo que no se lee directo de las columnas.
+func parseSchedule(s *schedule.Schedule, kind string, windows []byte) error {
+	s.Kind = schedule.Kind(kind)
+	if windows == nil {
+		return nil
+	}
+	return json.Unmarshal(windows, &s.Windows)
 }
 
 type history struct {
@@ -229,7 +236,7 @@ func sortTasks(ts []Task) {
 // ── Escritura ─────────────────────────────────────────────────────────
 
 func (s *Store) CreateTask(ctx context.Context, hh int64, in TaskInput) (Task, error) {
-	id, err := insertTask(ctx, s.db, hh, in)
+	id, err := s.insertTask(ctx, s.db, hh, in)
 	if err != nil {
 		return Task{}, err
 	}
@@ -265,8 +272,15 @@ func (s *Store) UpdateTask(ctx context.Context, hh, id int64, in TaskInput) (Tas
 // SetTaskEnabled deshabilita o reactiva una tarea. Las tareas nunca se
 // borran: así se conservan sus puntos de meses pasados.
 func (s *Store) SetTaskEnabled(ctx context.Context, hh, id int64, enabled bool) (Task, error) {
-	tag, err := s.db.Exec(ctx,
-		`UPDATE tasks SET disabled = $3 WHERE id = $1 AND household_id = $2`, id, hh, !enabled)
+	// Antes de deshabilitarla se cobran los atrasos que ya tenía. Mientras
+	// está deshabilitada no penaliza, y el día que se reactiva tampoco.
+	if err := s.ApplyPenalties(ctx, hh); err != nil {
+		return Task{}, err
+	}
+	tag, err := s.db.Exec(ctx, `
+		UPDATE tasks SET disabled = $3,
+		       penalized_until = CASE WHEN $3 THEN penalized_until ELSE GREATEST(penalized_until, $4) END
+		WHERE id = $1 AND household_id = $2`, id, hh, !enabled, s.today())
 	if err := affected(tag.RowsAffected(), err); err != nil {
 		return Task{}, err
 	}
@@ -366,21 +380,42 @@ func (s *Store) Claim(ctx context.Context, hh, taskID, userID int64) (Task, erro
 // Undo borra un registro propio de las últimas 24 h ("se me fue el dedo").
 // Devuelve el id de la tarea.
 func (s *Store) Undo(ctx context.Context, hh, completionID, userID int64) (int64, error) {
-	var taskID int64
-	err := s.db.QueryRow(ctx, `
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+
+	var (
+		taskID int64
+		doneAt time.Time
+	)
+	err = tx.QueryRow(ctx, `
 		DELETE FROM completions c USING tasks t
 		WHERE c.id = $1 AND t.id = c.task_id AND t.household_id = $2
 		  AND c.user_id = $3 AND c.done_at > now() - interval '24 hours'
-		RETURNING c.task_id`, completionID, hh, userID).Scan(&taskID)
+		RETURNING c.task_id, c.done_at`, completionID, hh, userID).Scan(&taskID, &doneAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, ErrNotFound
 	}
-	return taskID, err
+	if err != nil {
+		return 0, err
+	}
+	// Si ese día ya se había revisado, se revisa otra vez: hacerla a las
+	// 23:59 y deshacerla en la mañana no libra de la penalización.
+	if _, err := tx.Exec(ctx,
+		`UPDATE tasks SET penalized_until = GREATEST(LEAST(penalized_until, $2),
+		                                          (created_at AT TIME ZONE $3)::date) -- el día de creación no se cobra
+		 WHERE id = $1`,
+		taskID, civilDay(doneAt.In(s.loc)).AddDate(0, 0, -1), s.loc.String()); err != nil {
+		return 0, err
+	}
+	return taskID, tx.Commit(ctx)
 }
 
 // ── Ayudantes ─────────────────────────────────────────────────────────
 
-func insertTask(ctx context.Context, q querier, hh int64, in TaskInput) (int64, error) {
+func (s *Store) insertTask(ctx context.Context, q querier, hh int64, in TaskInput) (int64, error) {
 	if err := in.normalize(); err != nil {
 		return 0, err
 	}
@@ -391,10 +426,10 @@ func insertTask(ctx context.Context, q querier, hh int64, in TaskInput) (int64, 
 	var id int64
 	err := q.QueryRow(ctx, `
 		INSERT INTO tasks (household_id, name, instructions, points, schedule_kind,
-		                   every_days, grace_days, times_per_day, windows, assigned_to)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+		                   every_days, grace_days, times_per_day, windows, assigned_to, penalized_until)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
 		hh, in.Name, in.Instructions, in.Points, string(in.Schedule.Kind),
-		c.everyDays, c.graceDays, c.timesPerDay, c.windows, in.AssignedTo).Scan(&id)
+		c.everyDays, c.graceDays, c.timesPerDay, c.windows, in.AssignedTo, s.today()).Scan(&id)
 	return id, err
 }
 

@@ -31,7 +31,8 @@ documento en el mismo commit que la migración.
 | Robar | — | Hacer una actividad asignada a otro integrante. Es válido: los puntos son de quien la hace. |
 | Deshabilitada | `disabled` | Actividad que ya no aplica. No se borra: conserva su historial y se puede reactivar. |
 | Tomar | `claim`, `claimed_by` | Que un integrante se haga responsable de una actividad sin asignar. No se puede soltar: dura hasta que alguien la hace. Si ese "hecho" se deshace, vuelve a contar. |
-| Penalización *(planeado)* | `penalty` | Puntos que se restan cuando una actividad se atrasa. |
+| Penalización | `penalty` · tabla `penalties` | Puntos que se restan cuando vence un periodo de la actividad sin hacerse: sus puntos, el doble si es diaria, y otra vez por cada periodo más. Se le cobra a la persona asignada, a la que la tomó o, si nadie, a todas. |
+| Diaria | `IsDaily` | Actividad de cada día (`interval` cada 1 día, o `times_per_day`). Penaliza el doble. |
 
 **Tipos de frecuencia** (`schedule_kind`):
 
@@ -91,6 +92,8 @@ erDiagram
     users |o--o{ tasks : "asignada a"
     users |o--o{ tasks : "tomada por"
     tasks ||--o{ completions : "se registra en"
+    tasks ||--o{ penalties : "genera"
+    users ||--o{ penalties : "recibe"
     places ||--o{ spots : "se divide en"
     places |o--o{ products : "guarda"
     spots |o--o{ products : "guarda"
@@ -148,6 +151,7 @@ Convenciones:
 | `claimed_by` | BIGINT | sí | | Integrante que la tomó → `users.id` (si se borra, queda sin tomar). Se borra al asignarla |
 | `claimed_at` | TIMESTAMPTZ | sí | | Cuándo la tomó. La toma ya no cuenta si hay una realización posterior |
 | `disabled` | BOOLEAN | no | `false` | Deshabilitada: no aparece ni se puede realizar |
+| `penalized_until` | DATE | no | `CURRENT_DATE` | Último día ya revisado en busca de atrasos. Empieza en el día de creación (o de reactivación), que nunca penaliza. Deshacer un "hecho" lo regresa a la víspera de ese día |
 | `created_at` | TIMESTAMPTZ | no | `now()` | Fecha de creación |
 
 Las columnas de frecuencia que no corresponden al tipo quedan en `NULL`.
@@ -163,6 +167,19 @@ Las columnas de frecuencia que no corresponden al tipo quedan en `NULL`.
 | `done_at` | TIMESTAMPTZ | no | `now()` | Cuándo se hizo |
 
 Índices: `(task_id, done_at DESC)` para "¿cuándo se hizo por última vez?" y `(user_id, done_at)` para el marcador del mes.
+
+### `penalties`: penalizaciones
+
+| Columna | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `id` | BIGSERIAL | no | autoincremental | Identificador (PK) |
+| `task_id` | BIGINT | no | | Actividad atrasada → `tasks.id` |
+| `user_id` | BIGINT | no | | A quién se le resta → `users.id` |
+| `day` | DATE | no | | Día en que venció el periodo sin hacerse; decide a qué mes cuenta |
+| `points` | INT | no | | Puntos que se restan (positivo), fijados en ese momento |
+| `created_at` | TIMESTAMPTZ | no | `now()` | Cuándo se registró |
+
+Único: `(task_id, user_id, day)`, para no cobrar dos veces lo mismo. Índice `(user_id, day)` para el marcador del mes. Se generan al consultar actividades o penalizaciones, revisando los días que ya terminaron (hasta ayer).
 
 ### `prizes`: premios
 
