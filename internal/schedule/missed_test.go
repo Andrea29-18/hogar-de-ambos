@@ -8,7 +8,7 @@ import (
 
 func TestMissed(t *testing.T) {
 	trapear := Schedule{Kind: Interval, EveryDays: 1}
-	ropa := Schedule{Kind: Interval, EveryDays: 3, GraceDays: 1}
+	ropa := Schedule{Kind: Interval, EveryDays: 3}
 	barrer := Schedule{Kind: TimesPerDay, TimesPerDay: 2}
 	lavaderos := Schedule{Kind: Windows, Windows: [][]time.Weekday{weekend}}
 	basura := Schedule{Kind: Windows, Windows: [][]time.Weekday{weekdays, weekend}}
@@ -26,14 +26,13 @@ func TestMissed(t *testing.T) {
 		{"trapear: cada día sin hacer cuenta", trapear, []time.Time{d(20)}, 21, 23, []int{21, 22, 23}},
 		{"trapear: hecho el 22 corta la racha", trapear, []time.Time{d(20), d(22)}, 21, 23, []int{21, 23}},
 
-		{"ropa: dentro de la tolerancia", ropa, []time.Time{d(17)}, 18, 20, nil},
-		{"ropa: termina la tolerancia sin hacerse", ropa, []time.Time{d(17)}, 18, 21, []int{21}},
-		{"ropa: vence el 22 (3 + 1 días)", ropa, []time.Time{d(18)}, 19, 22, []int{22}},
-		{"ropa: hecha el día del vencimiento llega a tiempo", ropa, []time.Time{d(18), d(22)}, 19, 25, nil},
-		{"ropa: vuelve a penalizar cada 3 días", ropa, []time.Time{d(10)}, 14, 23, []int{14, 17, 20, 23}},
-		{"ropa: solo cuenta desde from", ropa, []time.Time{d(10)}, 18, 23, []int{20, 23}},
-		{"ropa nunca hecha: cuenta desde que se creó", ropa, nil, 2, 9, []int{5, 8}},
-		{"hacerla antes de tiempo no penaliza", ropa, []time.Time{d(18), d(19), d(20)}, 19, 23, nil},
+		{"ropa: aún le toca el día 20", ropa, []time.Time{d(17)}, 18, 19, nil},
+		{"ropa: sin tolerancia, si pasa el día penaliza", ropa, []time.Time{d(17)}, 18, 20, []int{20}},
+		{"ropa: hecha el día del vencimiento llega a tiempo", ropa, []time.Time{d(18), d(21)}, 19, 23, nil},
+		{"ropa: vuelve a penalizar cada 3 días", ropa, []time.Time{d(10)}, 13, 23, []int{13, 16, 19, 22}},
+		{"ropa: solo cuenta desde from", ropa, []time.Time{d(10)}, 18, 23, []int{19, 22}},
+		{"ropa nunca hecha: cuenta desde que se creó", ropa, nil, 2, 9, []int{4, 7}},
+		{"hacerla antes de tiempo no penaliza", ropa, []time.Time{d(18), d(19), d(20)}, 19, 22, nil},
 
 		{"barrer: 1 de 2 penaliza", barrer, []time.Time{d(21), d(22), d(22)}, 21, 22, []int{21}},
 
@@ -59,12 +58,12 @@ func TestMissed(t *testing.T) {
 }
 
 func TestEvaluateNuncaHecha(t *testing.T) {
-	ropa := Schedule{Kind: Interval, EveryDays: 3, GraceDays: 1}
-	if got := Evaluate(ropa, nil, d(1), d(5)); got.State != Due {
-		t.Errorf("el día 4 tras crearla: %s, esperaba due", got.State)
+	ropa := Schedule{Kind: Interval, EveryDays: 3}
+	if got := Evaluate(ropa, nil, d(1), d(4)); got.State != Due {
+		t.Errorf("3 días después de crearla: %s, esperaba due", got.State)
 	}
-	if got := Evaluate(ropa, nil, d(1), d(6)); got.State != Overdue {
-		t.Errorf("el día 5 tras crearla: %s, esperaba overdue (ya penalizó)", got.State)
+	if got := Evaluate(ropa, nil, d(1), d(5)); got.State != Overdue {
+		t.Errorf("4 días después de crearla: %s, esperaba overdue (ya penalizó)", got.State)
 	}
 }
 

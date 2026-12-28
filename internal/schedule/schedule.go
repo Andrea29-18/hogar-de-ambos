@@ -33,7 +33,6 @@ const (
 type Schedule struct {
 	Kind        Kind             `json:"kind"`
 	EveryDays   int              `json:"every_days,omitempty"`    // Interval
-	GraceDays   int              `json:"grace_days,omitempty"`    // Interval: tolerancia antes de "atrasada" (ropa: 3 + 1)
 	TimesPerDay int              `json:"times_per_day,omitempty"` // TimesPerDay
 	Windows     [][]time.Weekday `json:"windows,omitempty"`       // Windows
 }
@@ -92,7 +91,7 @@ func evalInterval(s Schedule, completions []time.Time, created, today time.Time)
 		// Nunca se ha hecho: toca ya, y se atrasa (y penaliza, ver Missed)
 		// cuando pasa un periodo completo desde que se creó.
 		if !created.IsZero() {
-			if dueIn := s.EveryDays - days(civil(created), today); dueIn < -s.GraceDays {
+			if dueIn := s.EveryDays - days(civil(created), today); dueIn < 0 {
 				return Status{State: Overdue, DueIn: dueIn, Needed: 1}
 			}
 		}
@@ -107,7 +106,7 @@ func evalInterval(s Schedule, completions []time.Time, created, today time.Time)
 		st.State, st.Count = Done, 1
 	case dueIn > 0:
 		st.State = Upcoming
-	case dueIn >= -s.GraceDays:
+	case dueIn == 0:
 		st.State = Due
 	default:
 		st.State = Overdue

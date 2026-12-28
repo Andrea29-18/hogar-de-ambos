@@ -11,9 +11,9 @@ func TestValidate(t *testing.T) {
 		s    Schedule
 		ok   bool
 	}{
-		{"cada 3 días", Schedule{Kind: Interval, EveryDays: 3, GraceDays: 1}, true},
+		{"cada 3 días", Schedule{Kind: Interval, EveryDays: 3}, true},
 		{"cada 0 días", Schedule{Kind: Interval}, false},
-		{"tolerancia mayor que intervalo", Schedule{Kind: Interval, EveryDays: 2, GraceDays: 3}, false},
+		{"cada 366 días", Schedule{Kind: Interval, EveryDays: 366}, false},
 		{"2 veces al día", Schedule{Kind: TimesPerDay, TimesPerDay: 2}, true},
 		{"0 veces al día", Schedule{Kind: TimesPerDay}, false},
 		{"fin de semana", Schedule{Kind: Windows, Windows: [][]time.Weekday{weekend}}, true},

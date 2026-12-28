@@ -14,9 +14,6 @@ func (s Schedule) Validate() error {
 		if s.EveryDays < 1 || s.EveryDays > 365 {
 			return errors.New("every_days debe estar entre 1 y 365")
 		}
-		if s.GraceDays < 0 || s.GraceDays > s.EveryDays {
-			return errors.New("grace_days debe estar entre 0 y every_days")
-		}
 	case TimesPerDay:
 		if s.TimesPerDay < 1 || s.TimesPerDay > 10 {
 			return errors.New("times_per_day debe estar entre 1 y 10")
