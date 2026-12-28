@@ -33,6 +33,8 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-28
+
 ### Cambiado
 
 - Las actividades y los lugares de la despensa ya no se borran: se **deshabilitan** y se pueden reactivar (`PUT .../enabled`). Se conserva su historial y sus puntos. Reemplaza a `DELETE /api/tasks/{id}` y `DELETE /api/places/{id}`.
