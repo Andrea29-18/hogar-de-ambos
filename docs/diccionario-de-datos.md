@@ -56,8 +56,11 @@ documento en el mismo commit que la migración.
 
 | Término | En el código | Definición |
 |---|---|---|
-| Marcador | — | Puntos de cada integrante en el mes en curso. |
-| Premio | `prize` · tabla `prizes` | Lo que pide un integrante si gana el mes. *(Hoy es uno por hogar; pasará a uno por integrante.)* |
+| Marcador | `Scoreboard` | Puntos de cada integrante en un mes: ganados por actividades hechas menos penalizaciones. Se calcula, no se guarda. |
+| Premio | `prize` · tabla `prizes` | Lo que elige cada integrante para sí si gana el mes. |
+| Resultado | `result`: `won`, `lost`, `tied` | Gana quien tiene más puntos; si varias personas empatan arriba, empatan; las demás pierden. En el mes en curso dice cómo va. |
+| Mes cerrado | `closed` | Mes que ya terminó: su resultado ya no cambia. |
+| Historial ("wrapped") | `History` | Meses cerrados de un año y cuántos ganó, perdió y empató cada integrante. |
 
 ### Despensa
 
@@ -85,7 +88,7 @@ erDiagram
     households ||--o{ tasks : "tiene"
     households ||--o{ places : "tiene"
     households ||--o{ products : "tiene"
-    households ||--o{ prizes : "tiene"
+    users ||--o{ prizes : "elige"
     users ||--o{ sessions : "inicia"
     users ||--o{ completions : "realiza"
     users |o--o{ tasks : "asignada a"
@@ -183,11 +186,11 @@ Las columnas de frecuencia que no corresponden al tipo quedan en `NULL`.
 
 | Columna | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `household_id` | BIGINT | no | | Hogar → `households.id` |
+| `user_id` | BIGINT | no | | Quién lo eligió → `users.id` (si se borra, se borra) |
 | `month` | DATE | no | | Primer día del mes al que aplica |
-| `description` | TEXT | no | | Qué se gana |
+| `description` | TEXT | no | | Qué quiere si gana (hasta 200 caracteres) |
 
-PK: `(household_id, month)`. *Cambio planeado: agregar `user_id` para que cada integrante defina su propio premio.*
+PK: `(user_id, month)`. Solo se puede elegir para el mes en curso o el siguiente.
 
 ### `places`: lugares
 

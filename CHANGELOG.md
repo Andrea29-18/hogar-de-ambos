@@ -6,8 +6,7 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## Pendiente para el MVP
 
-- **Competencia mensual:** puntos por persona; cada quien define su propio premio si gana; historial de meses ganados, perdidos y empatados (resumen anual tipo "wrapped").
-- **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz.
+- **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz, y la vista del historial anual ("wrapped"). *(La API ya los da.)*
 - **Robar actividades:** cualquiera puede hacer una actividad asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
 - **Interfaz web instalable (PWA)** en el celular, sin tienda de apps.
 - **Notificaciones push** (Android):
@@ -38,6 +37,7 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ### Agregado
 
+- **Competencia mensual:** `GET /api/scoreboard?month=AAAA-MM` da el marcador (puntos ganados, penalizaciones, total, premio y resultado de cada quien); `PUT /api/me/prize` elige el premio propio para este mes o el siguiente; `GET /api/history?year=AAAA` da los meses cerrados y cuántos ganó, perdió y empató cada quien. Migración `0007_prizes_per_user` (un premio por integrante).
 - **Penalizaciones por actividades atrasadas:** cuando vence un periodo sin hacerse se restan los puntos de la actividad (el doble si es diaria), y otra vez por cada periodo más. Se le cobran a la persona asignada, a la que la tomó o, si nadie, a todas. Hacerla antes de tiempo nunca penaliza, y el día en que se crea o se reactiva tampoco; deshacer un "hecho" vuelve a revisar ese día. Se revisan solas al consultar (`GET /api/tasks`, `GET /api/penalties?month=AAAA-MM`). Migración `0005_penalties`.
 - **Tomar actividades:** `POST /api/tasks/{id}/claim` ("yo me encargo"). No se puede soltar: dura hasta que alguien la hace (si otra persona se la roba, deja de contar; si se deshace ese "hecho", vuelve). No se pueden tomar las asignadas, las que ya tomó otra persona ni las ya hechas en el periodo (`409`). Las actividades traen `claimed_by`. Migración `0004_claims`.
 - **Login con sesión en cookie:** `POST /api/login`, `POST /api/logout` y `PUT /api/me/password` (pide la contraseña actual y cierra las sesiones de los demás dispositivos). Contraseñas con bcrypt; la sesión dura 90 días y se renueva con el uso; 5 intentos fallidos por correo bloquean el login 15 minutos.

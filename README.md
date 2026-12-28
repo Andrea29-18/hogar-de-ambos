@@ -4,10 +4,10 @@ App para organizar las actividades de la casa en equipo, entre las personas que 
 
 - **Actividades que se repiten solas.** Cada actividad tiene su frecuencia y la app dice qué toca hoy, qué está atrasado y qué ya se hizo. Nadie tiene que acordarse ni recordárselo a nadie.
 - **Instrucciones por actividad.** Cómo se limpia cada cosa ("agua caliente + vinagre + aromatizante").
-- **Competencia mensual.** Cada actividad vale puntos según su esfuerzo y las atrasadas restan; quien junte más en el mes gana el premio que eligió. *(En desarrollo.)*
+- **Competencia mensual.** Cada actividad vale puntos según su esfuerzo y las atrasadas restan; quien junte más en el mes gana el premio que eligió.
 - **Despensa con ubicación.** Cada producto sabe en qué lugar y en qué parte está ("Refri › Puerta"), y si hay, queda poco o se acabó. Con eso se arma sola la lista de compras.
 
-> **Estado:** el backend (API) funciona, con login, y tiene pruebas. Faltan la competencia, la interfaz web (PWA) y los recordatorios. Ver [Plan](#plan).
+> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. Faltan la interfaz web (PWA) y los recordatorios. Ver [Plan](#plan).
 
 ## Stack
 
@@ -132,6 +132,14 @@ Ejemplo de actividad:
 }
 ```
 
+### Competencia
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/api/scoreboard?month=AAAA-MM` | Marcador del mes (por defecto, el actual): `earned`, `penalties`, `total`, `prize` y `result` (`won`, `lost`, `tied`) de cada quien, de mayor a menor. `closed` dice si el mes ya terminó |
+| PUT | `/api/me/prize` | `{description, month?}`: el premio que quiero si gano, para este mes o el siguiente. Vacío lo quita. Responde con el marcador |
+| GET | `/api/history?year=AAAA` | Meses cerrados del año y cuántos ganó, perdió y empató cada quien |
+
 ### Despensa
 
 Todo cambio responde con la despensa completa: `{places: [...], unplaced: [...], disabled_places: [...]}`.
@@ -190,7 +198,7 @@ internal/httpapi/    handlers HTTP
 2. ✅ API de actividades
 3. ✅ API de despensa y lista de compras
 4. ✅ Login (una cuenta por persona)
-5. Tomar actividades ✅, penalizaciones ✅ y competencia mensual con premio
+5. ✅ Tomar actividades, penalizaciones y competencia mensual con premio
 6. Interfaz web instalable (PWA)
 7. Notificaciones push y despliegue en la nube
 
