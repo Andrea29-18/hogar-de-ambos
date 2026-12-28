@@ -10,13 +10,19 @@ Todos los cambios importantes del proyecto. Formato basado en
 - **Competencia mensual:** puntos por persona; cada quien define su propio premio si gana; historial de meses ganados, perdidos y empatados (resumen anual tipo "wrapped").
 - **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz.
 - **Robar tareas:** cualquiera puede hacer una tarea asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
+- **Tomar tareas:** una tarea sin asignar se puede "tomar". Una vez tomada no se puede soltar, para no esquivar la penalización.
+- **Penalización por tareas atrasadas:** si la tarea estaba asignada o tomada, se penaliza solo a esa persona; si nadie la tomó, se penaliza a todas.
+- **La frecuencia es el mínimo:** hacer una tarea antes de tiempo no penaliza, y se puede hacer las veces que se quiera.
 - **Interfaz web instalable (PWA)** en el celular, sin tienda de apps.
-- **Notificaciones push** (Android).
-- **Despliegue en la nube** con dominio gratuito.
+- **Notificaciones push** (Android):
+  - Diario a las 6:00: las tareas del día.
+  - Domingo a las 12:00: las tareas semanales.
+- **Despliegue:** API en Render y PostgreSQL en Neon (planes gratuitos); avisos programados con GitHub Actions.
 
 ## Por definir
 
-- Regla de "mínimo una vez al mes" para todas las tareas y qué pasa si no se cumple.
+- Cuánto resta la penalización (¿los puntos de la tarea?) y cada cuándo (¿una vez, o cada periodo que pasa sin hacerse?).
+- Si "tomar" una tarea dura solo hasta hacerla o es permanente.
 
 ## Ideas para después del MVP
 
