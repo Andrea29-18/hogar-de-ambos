@@ -28,6 +28,8 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## [Sin publicar]
 
+## [0.3.0] - 2026-12-28
+
 ### Cambiado
 
 - **Sin tolerancia:** se quitó `grace_days`. Una actividad de "cada N días" vence justo a los N días y al día siguiente ya está atrasada (y penaliza). "Lavar ropa" queda cada 3 días. Migración `0006_no_grace`.
