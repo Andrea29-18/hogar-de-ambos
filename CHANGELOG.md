@@ -35,6 +35,7 @@ Todos los cambios importantes del proyecto. Formato basado en
 ### Agregado
 
 - Skill `/retomar` en `.claude/skills/` para recuperar el contexto del proyecto en una conversación nueva.
+- git-flow AVH instalado y configurado (`main`, `develop`, prefijos estándar y tags `v`); la skill `git-flow` ahora usa sus comandos.
 
 ## [0.2.0] - 2026-12-28
 
