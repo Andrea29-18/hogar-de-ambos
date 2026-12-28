@@ -120,6 +120,10 @@ Todo cambio responde con la despensa completa: `{places: [...], unplaced: [...],
 | PUT | `/api/products/{id}/status` | `{status: "ok" \| "low" \| "out"}`: hay, queda poco, se acabó |
 | DELETE | `/api/products/{id}` | Borrar producto |
 
+## Documentación
+
+- [Diccionario de datos](docs/diccionario-de-datos.md): términos del proyecto y estructura de cada tabla.
+
 ## Arquitectura
 
 Capas simples, al estilo idiomático de Go:
