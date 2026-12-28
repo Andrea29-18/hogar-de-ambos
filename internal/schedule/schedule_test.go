@@ -15,7 +15,7 @@ var (
 
 // Pruebas "table-driven": el estilo idiomático de Go. Cada fila es un caso.
 func TestEvaluate(t *testing.T) {
-	ropa := Schedule{Kind: Interval, EveryDays: 3, GraceDays: 1}
+	ropa := Schedule{Kind: Interval, EveryDays: 3}
 	barrer := Schedule{Kind: TimesPerDay, TimesPerDay: 2}
 	lavaderos := Schedule{Kind: Windows, Windows: [][]time.Weekday{weekend}}
 	basura := Schedule{Kind: Windows, Windows: [][]time.Weekday{weekdays, weekend}}
@@ -32,8 +32,8 @@ func TestEvaluate(t *testing.T) {
 		{"ropa lavada hoy", ropa, []time.Time{d(21)}, d(21), Done, 3},
 		{"ropa hace 2 días", ropa, []time.Time{d(19)}, d(21), Upcoming, 1},
 		{"ropa hace 3 días: toca", ropa, []time.Time{d(18)}, d(21), Due, 0},
-		{"ropa hace 4 días: tolerancia", ropa, []time.Time{d(17)}, d(21), Due, -1},
-		{"ropa hace 5 días: atrasada", ropa, []time.Time{d(16)}, d(21), Overdue, -2},
+		{"ropa hace 4 días: atrasada (sin tolerancia)", ropa, []time.Time{d(17)}, d(21), Overdue, -1},
+		{"ropa hace 5 días: más atrasada", ropa, []time.Time{d(16)}, d(21), Overdue, -2},
 		{"usa la última vez, no la primera", ropa, []time.Time{d(10), d(20)}, d(21), Upcoming, 2},
 
 		{"barrer 0 de 2", barrer, nil, d(21), Due, 0},

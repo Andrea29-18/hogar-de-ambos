@@ -84,7 +84,7 @@ Variables de entorno (ver [`.env.example`](.env.example)):
 
 | Tipo | Ejemplo | Regla |
 |---|---|---|
-| `interval` | Lavar ropa cada 3 días (±1) | Toca `every_days` después de la última vez; pasa a "atrasada" después de `grace_days` |
+| `interval` | Lavar ropa cada 3 días | Toca `every_days` después de la última vez; al día siguiente ya está "atrasada" (no hay tolerancia: para eso son los recordatorios) |
 | `times_per_day` | Barrer 2 veces al día | Se reinicia cada día |
 | `windows` | Basura: 1 vez entre semana y 1 el fin de semana | Una vez dentro de cada grupo de días de la semana (`0` = domingo) |
 | `on_demand` | Limpieza extra | Sin calendario; solo suma puntos |
@@ -127,7 +127,7 @@ Ejemplo de actividad:
   "name": "Lavar ropa",
   "instructions": "Separar blanca y de color.",
   "points": 3,
-  "schedule": { "kind": "interval", "every_days": 3, "grace_days": 1 },
+  "schedule": { "kind": "interval", "every_days": 3 },
   "assigned_to": null
 }
 ```

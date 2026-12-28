@@ -9,9 +9,9 @@ import (
 // nadie la hiciera, entre from y to (inclusive). Es la base de las
 // penalizaciones: una por cada día devuelto.
 //
-//   - Interval: vence `every_days + grace_days` después de la última vez (o de
-//     su creación, si nunca se ha hecho), y otra vez cada `every_days` mientras
-//     siga sin hacerse.
+//   - Interval: vence `every_days` después de la última vez (o de su creación,
+//     si nunca se ha hecho), y otra vez cada `every_days` mientras siga sin
+//     hacerse. No hay tolerancia: para eso están los recordatorios.
 //   - TimesPerDay: cada día en que no se completaron las veces pedidas.
 //   - Windows: el último día de cada ventana en que no se hizo.
 //   - OnDemand: nunca.
@@ -58,7 +58,7 @@ func missedInterval(s Schedule, done []time.Time, base, from, to time.Time) []ti
 	var out []time.Time
 	// add agrega los vencimientos contados desde base que caen antes de until.
 	add := func(until time.Time) {
-		d := base.AddDate(0, 0, s.EveryDays+s.GraceDays)
+		d := base.AddDate(0, 0, s.EveryDays)
 		if d.Before(from) { // salta de golpe los periodos ya revisados
 			k := (days(d, from) + s.EveryDays - 1) / s.EveryDays
 			d = d.AddDate(0, 0, k*s.EveryDays)

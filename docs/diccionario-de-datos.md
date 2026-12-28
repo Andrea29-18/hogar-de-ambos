@@ -25,7 +25,6 @@ documento en el mismo commit que la migración.
 | Instrucciones | `instructions` | Cómo se hace esa actividad en este hogar. |
 | Puntos | `points` | Valor de la actividad (1–10) según su esfuerzo. Cuentan para la competencia. |
 | Frecuencia | `schedule` | Regla que dice cada cuándo toca una actividad. Es el **mínimo**: hacerla antes no penaliza. |
-| Tolerancia | `grace_days` | Días extra antes de que una actividad pase a "atrasada" (ropa: cada 3 días, tolerancia 1). |
 | Asignada | `assigned_to` | Integrante responsable fijo de la actividad (por ejemplo, el cuarto de cada quien). |
 | Realización | `completion` · tabla `completions` | Registro de que un integrante hizo una actividad. Guarda los puntos que valía en ese momento. |
 | Robar | — | Hacer una actividad asignada a otro integrante. Es válido: los puntos son de quien la hace. |
@@ -47,7 +46,7 @@ documento en el mismo commit que la migración.
 
 | Término | Valor | Significado |
 |---|---|---|
-| Atrasada | `overdue` | Se pasó de su frecuencia más la tolerancia |
+| Atrasada | `overdue` | Ya pasó el día en que le tocaba (no hay tolerancia) |
 | Toca hoy | `due` | Ya le toca |
 | Hecha | `done` | Ya se hizo en el periodo actual |
 | Próxima | `upcoming` | Todavía no toca (`due_in` dice en cuántos días) |
@@ -144,7 +143,6 @@ Convenciones:
 | `points` | INT | no | `1` | Puntos, de 1 a 10 |
 | `schedule_kind` | TEXT | no | | Tipo de frecuencia: `interval`, `times_per_day`, `windows`, `on_demand` |
 | `every_days` | INT | sí | | Solo `interval`: cada cuántos días (1–365) |
-| `grace_days` | INT | no | `0` | Solo `interval`: tolerancia en días (0 a `every_days`) |
 | `times_per_day` | INT | sí | | Solo `times_per_day`: veces por día (1–10) |
 | `windows` | JSONB | sí | | Solo `windows`: grupos de días de la semana, `0` = domingo. Ej. `[[1,2,3,4,5],[6,0]]` |
 | `assigned_to` | BIGINT | sí | | Integrante asignado → `users.id` (si se borra, queda sin asignar) |

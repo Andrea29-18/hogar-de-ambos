@@ -14,6 +14,7 @@ Todos los cambios importantes del proyecto. Formato basado en
   - Diario a las 6:00: las actividades del día.
   - Domingo a las 12:00: las actividades de la semana.
   - Diario a las 20:00: recordatorio si quedó algo pendiente del día.
+  - Aviso anticipado: "en 3 días toca…", para las actividades de cada N días (como no hay tolerancia, sirve para planearlas).
   - "Se acabó un producto": aviso a la otra persona cuando alguien marca un producto como agotado.
   - Día 1 de cada mes: cierre del mes con quién ganó y su premio.
 - **Despliegue:** API en Render y PostgreSQL en Neon (planes gratuitos); avisos programados con GitHub Actions.
@@ -30,7 +31,8 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ### Cambiado
 
-- Una actividad de "cada N días" que nunca se ha hecho pasa a "atrasada" cuando se cumple un periodo (más la tolerancia) desde que se creó.
+- **Sin tolerancia:** se quitó `grace_days`. Una actividad de "cada N días" vence justo a los N días y al día siguiente ya está atrasada (y penaliza). "Lavar ropa" queda cada 3 días. Migración `0006_no_grace`.
+- Una actividad de "cada N días" que nunca se ha hecho pasa a "atrasada" cuando se cumple un periodo desde que se creó.
 - Los mensajes de error de la API dicen "actividad" en lugar de "tarea".
 - Sin `DEV_USER_EMAIL`, todas las rutas `/api/*` piden sesión. El modo desarrollo solo se usa cuando no hay cookie.
 

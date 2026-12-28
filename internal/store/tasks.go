@@ -95,7 +95,7 @@ func (s *Store) GetTask(ctx context.Context, hh, id int64) (Task, error) {
 func (s *Store) loadTasks(ctx context.Context, q querier, hh int64, only *int64, disabled *bool) ([]Task, error) {
 	rows, err := q.Query(ctx, `
 		SELECT t.id, t.name, t.instructions, t.points, t.schedule_kind,
-		       COALESCE(t.every_days, 0), t.grace_days, COALESCE(t.times_per_day, 0), t.windows,
+		       COALESCE(t.every_days, 0), COALESCE(t.times_per_day, 0), t.windows,
 		       u.id, u.name, NOT t.disabled, c.id, c.name, t.claimed_at, t.created_at
 		FROM tasks t
 		LEFT JOIN users u ON u.id = t.assigned_to
@@ -145,7 +145,7 @@ func scanTask(row pgx.CollectableRow) (Task, error) {
 		cat     *time.Time
 	)
 	err := row.Scan(&t.ID, &t.Name, &t.Instructions, &t.Points, &kind,
-		&t.Schedule.EveryDays, &t.Schedule.GraceDays, &t.Schedule.TimesPerDay, &windows,
+		&t.Schedule.EveryDays, &t.Schedule.TimesPerDay, &windows,
 		&uid, &uname, &t.Enabled, &cid, &cname, &cat, &t.createdAt)
 	if err != nil {
 		return t, err
@@ -253,13 +253,13 @@ func (s *Store) UpdateTask(ctx context.Context, hh, id int64, in TaskInput) (Tas
 	c := columnsOf(in.Schedule)
 	tag, err := s.db.Exec(ctx, `
 		UPDATE tasks SET name = $3, instructions = $4, points = $5, schedule_kind = $6,
-		       every_days = $7, grace_days = $8, times_per_day = $9, windows = $10, assigned_to = $11,
+		       every_days = $7, times_per_day = $8, windows = $9, assigned_to = $10,
 		       -- al asignarla se olvida quién la había tomado
-		       claimed_by = CASE WHEN $11::bigint IS NULL THEN claimed_by END,
-		       claimed_at = CASE WHEN $11::bigint IS NULL THEN claimed_at END
+		       claimed_by = CASE WHEN $10::bigint IS NULL THEN claimed_by END,
+		       claimed_at = CASE WHEN $10::bigint IS NULL THEN claimed_at END
 		WHERE id = $1 AND household_id = $2`, // también se editan las deshabilitadas
 		id, hh, in.Name, in.Instructions, in.Points, string(in.Schedule.Kind),
-		c.everyDays, c.graceDays, c.timesPerDay, c.windows, in.AssignedTo)
+		c.everyDays, c.timesPerDay, c.windows, in.AssignedTo)
 	if err != nil {
 		return Task{}, err
 	}
@@ -426,10 +426,10 @@ func (s *Store) insertTask(ctx context.Context, q querier, hh int64, in TaskInpu
 	var id int64
 	err := q.QueryRow(ctx, `
 		INSERT INTO tasks (household_id, name, instructions, points, schedule_kind,
-		                   every_days, grace_days, times_per_day, windows, assigned_to, penalized_until)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+		                   every_days, times_per_day, windows, assigned_to, penalized_until)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
 		hh, in.Name, in.Instructions, in.Points, string(in.Schedule.Kind),
-		c.everyDays, c.graceDays, c.timesPerDay, c.windows, in.AssignedTo, s.today()).Scan(&id)
+		c.everyDays, c.timesPerDay, c.windows, in.AssignedTo, s.today()).Scan(&id)
 	return id, err
 }
 
@@ -453,7 +453,6 @@ func checkAssignee(ctx context.Context, q querier, hh int64, uid *int64) error {
 // las demás quedan en NULL (un puntero nil se guarda como NULL).
 type scheduleCols struct {
 	everyDays, timesPerDay *int
-	graceDays              int
 	windows                any
 }
 
@@ -461,7 +460,7 @@ func columnsOf(s schedule.Schedule) scheduleCols {
 	var c scheduleCols
 	switch s.Kind {
 	case schedule.Interval:
-		c.everyDays, c.graceDays = &s.EveryDays, s.GraceDays
+		c.everyDays = &s.EveryDays
 	case schedule.TimesPerDay:
 		c.timesPerDay = &s.TimesPerDay
 	case schedule.Windows:

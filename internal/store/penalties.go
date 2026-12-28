@@ -103,7 +103,7 @@ func (s *Store) ApplyPenalties(ctx context.Context, hh int64) error {
 
 func (s *Store) pendingTasks(ctx context.Context, q querier, hh int64, until time.Time) ([]pendingTask, error) {
 	rows, err := q.Query(ctx, `
-		SELECT id, points, schedule_kind, COALESCE(every_days, 0), grace_days,
+		SELECT id, points, schedule_kind, COALESCE(every_days, 0),
 		       COALESCE(times_per_day, 0), windows, assigned_to, claimed_by, claimed_at,
 		       created_at, penalized_until
 		FROM tasks
@@ -117,7 +117,7 @@ func (s *Store) pendingTasks(ctx context.Context, q querier, hh int64, until tim
 			kind    string
 			windows []byte
 		)
-		err := row.Scan(&t.id, &t.points, &kind, &t.sched.EveryDays, &t.sched.GraceDays,
+		err := row.Scan(&t.id, &t.points, &kind, &t.sched.EveryDays,
 			&t.sched.TimesPerDay, &windows, &t.assignedTo, &t.claimedBy, &t.claimedAt,
 			&t.created, &t.checked)
 		if err != nil {
