@@ -26,3 +26,7 @@ Antes de cada commit con código: `gofmt -l .` vacío, `go vet ./...` y `go test
 ## Arquitectura
 
 `httpapi` (HTTP) → `store` (único paquete con SQL) → PostgreSQL; `schedule` es dominio puro y no depende de nada del proyecto. No agregar interfaces "por si acaso".
+
+## Retomar
+
+En una conversación nueva, o si se compactó el chat, usar `/retomar` para recuperar el contexto.

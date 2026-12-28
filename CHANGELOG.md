@@ -10,19 +10,17 @@ Todos los cambios importantes del proyecto. Formato basado en
 - **Competencia mensual:** puntos por persona; cada quien define su propio premio si gana; historial de meses ganados, perdidos y empatados (resumen anual tipo "wrapped").
 - **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz.
 - **Robar actividades:** cualquiera puede hacer una actividad asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
-- **Tomar actividades:** una actividad sin asignar se puede "tomar". Una vez tomada no se puede soltar, para no esquivar la penalización.
+- **Tomar actividades:** una actividad sin asignar se puede "tomar". Una vez tomada no se puede soltar, para no esquivar la penalización. La toma dura hasta que la actividad se hace; mientras siga atrasada, la penalización se sigue acumulando (no se reasigna sola).
 - **Penalización por actividades atrasadas:** resta los puntos que vale la actividad cuando se atrasa, y otra vez por cada periodo que sigue sin hacerse. Las actividades diarias penalizan el doble. Si la actividad estaba asignada o tomada, se penaliza solo a esa persona; si nadie la tomó, se penaliza a todas.
 - **La frecuencia es el mínimo:** hacer una actividad antes de tiempo no penaliza, y se puede hacer las veces que se quiera.
 - **Interfaz web instalable (PWA)** en el celular, sin tienda de apps.
 - **Notificaciones push** (Android):
   - Diario a las 6:00: las actividades del día.
   - Domingo a las 12:00: las actividades de la semana.
+  - Diario a las 20:00: recordatorio si quedó algo pendiente del día.
+  - "Se acabó un producto": aviso a la otra persona cuando alguien marca un producto como agotado.
+  - Día 1 de cada mes: cierre del mes con quién ganó y su premio.
 - **Despliegue:** API en Render y PostgreSQL en Neon (planes gratuitos); avisos programados con GitHub Actions.
-
-## Por definir
-
-- Si "tomar" una actividad dura hasta hacerla o es permanente, y si después de 3 periodos de atraso se reasigna sola.
-- Avisos extra: recordatorio nocturno, "se acabó un producto" y cierre de mes.
 
 ## Ideas para después del MVP
 
@@ -30,8 +28,13 @@ Todos los cambios importantes del proyecto. Formato basado en
 - Cantidades y fechas de caducidad en la despensa.
 - Correo como canal extra de avisos.
 - Dominio propio.
+- Reasignar una actividad atrasada 3 periodos a quien menos actividades lleva en el mes, para "apoyarla".
 
 ## [Sin publicar]
+
+### Agregado
+
+- Skill `/retomar` en `.claude/skills/` para recuperar el contexto del proyecto en una conversación nueva.
 
 ## [0.2.0] - 2026-12-28
 
