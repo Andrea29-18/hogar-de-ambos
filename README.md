@@ -7,7 +7,7 @@ App para organizar las tareas de la casa en equipo, entre las personas que viven
 - **Competencia mensual.** Cada tarea vale puntos según su esfuerzo; quien junte menos en el mes paga el premio que acordaron. *(En desarrollo.)*
 - **Despensa con ubicación.** Cada producto sabe en qué lugar y en qué parte está ("Refri › Puerta"), y si hay, queda poco o se acabó. Con eso se arma sola la lista de compras.
 
-> **Estado:** el backend (API) funciona y tiene pruebas. Faltan el login, la competencia, la interfaz web (PWA) y los recordatorios. Ver [Plan](#plan).
+> **Estado:** el backend (API) funciona, con login, y tiene pruebas. Faltan la competencia, la interfaz web (PWA) y los recordatorios. Ver [Plan](#plan).
 
 ## Stack
 
@@ -27,8 +27,10 @@ git clone <url-del-repo> hogar-de-ambos
 cd hogar-de-ambos
 docker compose up -d                                    # Postgres + API en http://localhost:8080
 docker compose run --rm api go run ./cmd/devseed        # hogar de demostración (Ana y Beto)
-curl http://localhost:8080/api/tasks                    # tareas de hoy
+curl http://localhost:8080/api/tasks                    # tareas de hoy (modo desarrollo, sin login)
 ```
+
+Las cuentas de demostración son `ana@demo.local` y `beto@demo.local`, con la contraseña `demo-1234`.
 
 La primera vez tarda un poco más porque descarga las imágenes y las dependencias de Go.
 
@@ -39,7 +41,21 @@ Para correr cualquier comando de Go dentro del contenedor:
 .\scripts\go.ps1 test ./...       # Windows (PowerShell)
 ```
 
-> **Login:** todavía no existe. En desarrollo, la API actúa como el usuario de `DEV_USER_EMAIL` (`ana@demo.local`). Para probar como la otra persona, manda el header `X-Dev-User: beto@demo.local`.
+### Cuentas y login
+
+No hay registro abierto: el hogar y sus cuentas se crean con el comando `admin`, que imprime una contraseña temporal para cada persona. Cada quien la cambia al entrar.
+
+```sh
+docker compose run --rm api go run ./cmd/admin hogar -nombre "Nuestra casa" \
+  -persona "Ana:ana@correo.com" -persona "Beto:beto@correo.com"
+docker compose run --rm api go run ./cmd/admin contrasena -correo ana@correo.com   # restablecer
+```
+
+Restablecer una contraseña cierra todas las sesiones de esa cuenta. En producción el comando se corre con `DATABASE_URL` apuntando a la base real.
+
+La sesión se guarda en una cookie `HttpOnly` y `SameSite=Lax` que dura 90 días y se renueva con el uso. Tras 5 intentos fallidos para un mismo correo, el login responde `429` durante 15 minutos.
+
+**Modo desarrollo:** si no hay cookie y `DEV_USER_EMAIL` está definido (en Compose es `ana@demo.local`), la API actúa como ese usuario. Para probar como la otra persona, manda el header `X-Dev-User: beto@demo.local`. En producción `DEV_USER_EMAIL` va vacío.
 
 ## Configuración
 
@@ -50,7 +66,7 @@ Variables de entorno (ver [`.env.example`](.env.example)):
 | `PORT` | `8080` | Puerto HTTP |
 | `DATABASE_URL` | Postgres local de Compose | Conexión a PostgreSQL |
 | `APP_TIMEZONE` | `America/Mexico_City` | Zona horaria del hogar (define cuándo empieza "hoy") |
-| `DEV_USER_EMAIL` | vacío | **Solo desarrollo:** actúa como este usuario sin login |
+| `DEV_USER_EMAIL` | vacío | **Solo desarrollo:** sin cookie de sesión, actúa como este usuario. Vacío en producción |
 | `TEST_DATABASE_URL` | vacío | Base para las pruebas de integración; si falta, esas pruebas se saltan |
 
 ## Pruebas
@@ -60,6 +76,7 @@ Variables de entorno (ver [`.env.example`](.env.example)):
 ```
 
 - `internal/schedule`: lógica de frecuencias, sin base de datos.
+- `internal/auth`: contraseñas (bcrypt), tokens de sesión y contraseñas temporales.
 - `internal/store`: utilidades (búsqueda sin acentos).
 - `internal/httpapi`: integración por HTTP contra Postgres real, en la base `casa_test`, separada de la de desarrollo.
 
@@ -76,7 +93,16 @@ Una tarea que ya está hecha en su periodo no se puede marcar otra vez, para que
 
 ## API
 
-Todas las rutas `/api/*` requieren usuario (por ahora, el de desarrollo).
+Todas las rutas `/api/*`, salvo el login, requieren sesión (o el usuario de desarrollo). Sin sesión responden `401`.
+
+### Sesión
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| POST | `/api/login` | `{email, password}` → datos de la persona y cookie de sesión; `401` si no coinciden, `429` tras muchos intentos |
+| POST | `/api/logout` | Cierra la sesión de este dispositivo |
+| GET | `/api/me` | Quién soy |
+| PUT | `/api/me/password` | `{current, new}`: cambia la contraseña (mínimo 8 caracteres) y cierra las sesiones de los demás dispositivos; `403` si la actual no es correcta |
 
 ### Tareas
 
@@ -131,10 +157,11 @@ Capas simples, al estilo idiomático de Go:
 ```
 httpapi (HTTP)  ──►  store (SQL)  ──►  PostgreSQL
       │                  │
-      └────────►  schedule (dominio puro)
+      └────────►  schedule, auth (dominio puro)
 ```
 
 - `schedule` es el núcleo: decide si una tarea toca, está atrasada o está hecha. No depende de nada del proyecto, por eso se prueba sin base de datos.
+- `auth` hace el hash de contraseñas (bcrypt) y de los tokens de sesión. En la base solo se guarda el hash del token, nunca el token.
 - `store` es el único paquete que escribe SQL. `httpapi` traduce HTTP ⇄ llamadas al store y errores ⇄ códigos HTTP.
 - No hay interfaces "por si acaso": se agregan donde se consumen, cuando hacen falta.
 
@@ -143,6 +170,8 @@ httpapi (HTTP)  ──►  store (SQL)  ──►  PostgreSQL
 ```
 cmd/server/          API
 cmd/devseed/         hogar de demostración para desarrollo
+cmd/admin/           crear hogares y cuentas, restablecer contraseñas
+internal/auth/       contraseñas, tokens de sesión (sin HTTP ni SQL)
 internal/config/     variables de entorno
 internal/db/         conexión y migraciones (migrations/*.sql)
 internal/schedule/   lógica pura de frecuencias: ¿toca, atrasada o hecha?
@@ -156,9 +185,10 @@ internal/httpapi/    handlers HTTP
 1. ✅ Esqueleto, base de datos y lógica de frecuencias
 2. ✅ API de tareas
 3. ✅ API de despensa y lista de compras
-4. Login (una cuenta por persona) y competencia mensual con premio
-5. Interfaz web instalable (PWA)
-6. Notificaciones push y despliegue en la nube
+4. ✅ Login (una cuenta por persona)
+5. Tomar actividades, penalizaciones y competencia mensual con premio
+6. Interfaz web instalable (PWA)
+7. Notificaciones push y despliegue en la nube
 
 Detalle de cambios y pendientes en [CHANGELOG.md](CHANGELOG.md).
 

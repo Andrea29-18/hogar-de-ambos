@@ -18,6 +18,8 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"casa/internal/db"
 	"casa/internal/httpapi"
 	"casa/internal/seed"
@@ -29,7 +31,17 @@ type env struct {
 	srv *httptest.Server
 }
 
+// setup crea un hogar nuevo (Ana y Beto) y una API en modo desarrollo que
+// actúa como Ana; con X-Dev-User se actúa como otra persona.
 func setup(t *testing.T) (env, []store.User, *store.Store) {
+	t.Helper()
+	pool, st, users := newHousehold(t)
+	srv := httptest.NewServer(httpapi.New(pool, st, users[0].Email).Routes())
+	t.Cleanup(srv.Close)
+	return env{t, srv}, users, st
+}
+
+func newHousehold(t *testing.T) (*pgxpool.Pool, *store.Store, []store.User) {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -56,9 +68,7 @@ func setup(t *testing.T) (env, []store.User, *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(httpapi.New(pool, st, users[0].Email).Routes())
-	t.Cleanup(srv.Close)
-	return env{t, srv}, users, st
+	return pool, st, users
 }
 
 // do hace una petición como `as` (email) y decodifica la respuesta en out.

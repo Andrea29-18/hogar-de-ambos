@@ -6,7 +6,6 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## Pendiente para el MVP
 
-- **Login:** las cuentas se crean a mano con un comando; cada persona puede cambiar su contraseña después de entrar. Sin registro abierto.
 - **Competencia mensual:** puntos por persona; cada quien define su propio premio si gana; historial de meses ganados, perdidos y empatados (resumen anual tipo "wrapped").
 - **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz.
 - **Robar actividades:** cualquiera puede hacer una actividad asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
@@ -32,8 +31,15 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## [Sin publicar]
 
+### Cambiado
+
+- Sin `DEV_USER_EMAIL`, todas las rutas `/api/*` piden sesión. El modo desarrollo solo se usa cuando no hay cookie.
+
 ### Agregado
 
+- **Login con sesión en cookie:** `POST /api/login`, `POST /api/logout` y `PUT /api/me/password` (pide la contraseña actual y cierra las sesiones de los demás dispositivos). Contraseñas con bcrypt; la sesión dura 90 días y se renueva con el uso; 5 intentos fallidos por correo bloquean el login 15 minutos.
+- Comando `cmd/admin` para crear un hogar con sus cuentas (`hogar`) y restablecer contraseñas (`contrasena`); imprime contraseñas temporales. No hay registro abierto.
+- Las cuentas de demostración (`devseed`) tienen la contraseña `demo-1234`.
 - Skill `/retomar` en `.claude/skills/` para recuperar el contexto del proyecto en una conversación nueva.
 - git-flow AVH instalado y configurado (`main`, `develop`, prefijos estándar y tags `v`); la skill `git-flow` ahora usa sus comandos.
 
