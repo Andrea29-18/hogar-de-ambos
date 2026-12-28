@@ -118,7 +118,7 @@ Convenciones:
 | `household_id` | BIGINT | no | | Hogar al que pertenece → `households.id` (si se borra el hogar, se borra) |
 | `name` | TEXT | no | | Nombre visible |
 | `email` | TEXT | no | | Correo para iniciar sesión. **Único**, en minúsculas |
-| `password_hash` | TEXT | no | | Hash de la contraseña; nunca la contraseña en claro |
+| `password_hash` | TEXT | no | | Hash bcrypt de la contraseña; nunca la contraseña en claro. `!` = cuenta sin contraseña (no puede entrar) |
 | `created_at` | TIMESTAMPTZ | no | `now()` | Fecha de alta |
 
 ### `sessions`: sesiones
@@ -127,7 +127,7 @@ Convenciones:
 |---|---|---|---|---|
 | `token_hash` | BYTEA | no | | Hash del token de sesión (PK). El token en claro solo lo tiene el navegador |
 | `user_id` | BIGINT | no | | Integrante → `users.id` (si se borra, se borra) |
-| `expires_at` | TIMESTAMPTZ | no | | Vencimiento |
+| `expires_at` | TIMESTAMPTZ | no | | Vencimiento: 90 días después del login. Se renueva al usarla cuando le queda menos de la mitad |
 
 ### `tasks`: actividades
 
