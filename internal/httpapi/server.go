@@ -42,6 +42,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/tasks/{id}", s.requireUser(s.updateTask))
 	mux.HandleFunc("PUT /api/tasks/{id}/enabled", s.requireUser(s.setTaskEnabled))
 	mux.HandleFunc("POST /api/tasks/{id}/complete", s.requireUser(s.completeTask))
+	mux.HandleFunc("POST /api/tasks/{id}/claim", s.requireUser(s.claimTask))
 	mux.HandleFunc("DELETE /api/completions/{id}", s.requireUser(s.undoCompletion))
 
 	mux.HandleFunc("GET /api/pantry", s.requireUser(s.getPantry))
@@ -91,7 +92,8 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusBadRequest, ve.Msg)
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "no encontrado")
-	case errors.Is(err, store.ErrAlreadyDone):
+	case errors.Is(err, store.ErrAlreadyDone), errors.Is(err, store.ErrAssigned),
+		errors.Is(err, store.ErrClaimed):
 		writeError(w, http.StatusConflict, err.Error())
 	default:
 		slog.Error("error interno", "err", err, "metodo", r.Method, "ruta", r.URL.Path)

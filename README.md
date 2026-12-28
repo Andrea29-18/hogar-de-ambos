@@ -115,6 +115,7 @@ Todas las rutas `/api/*`, salvo el login, requieren sesión (o el usuario de des
 | PUT | `/api/tasks/{id}/enabled` | `{enabled: false}` deshabilita, `true` reactiva. Las tareas nunca se borran |
 | POST | `/api/tasks/{id}/complete` | Marcar hecha → `{completion_id, task}`; `409` si ya estaba hecha |
 | DELETE | `/api/completions/{id}` | Deshacer un "hecho" propio de las últimas 24 h |
+| POST | `/api/tasks/{id}/claim` | Tomarla ("yo me encargo"); no se puede soltar. `409` si está asignada, ya la tomó otra persona o ya está hecha |
 
 Ejemplo de tarea:
 
@@ -186,7 +187,7 @@ internal/httpapi/    handlers HTTP
 2. ✅ API de tareas
 3. ✅ API de despensa y lista de compras
 4. ✅ Login (una cuenta por persona)
-5. Tomar actividades, penalizaciones y competencia mensual con premio
+5. Tomar actividades ✅, penalizaciones y competencia mensual con premio
 6. Interfaz web instalable (PWA)
 7. Notificaciones push y despliegue en la nube
 

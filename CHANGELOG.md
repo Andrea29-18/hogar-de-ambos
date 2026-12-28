@@ -9,7 +9,6 @@ Todos los cambios importantes del proyecto. Formato basado en
 - **Competencia mensual:** puntos por persona; cada quien define su propio premio si gana; historial de meses ganados, perdidos y empatados (resumen anual tipo "wrapped").
 - **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz.
 - **Robar actividades:** cualquiera puede hacer una actividad asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
-- **Tomar actividades:** una actividad sin asignar se puede "tomar". Una vez tomada no se puede soltar, para no esquivar la penalización. La toma dura hasta que la actividad se hace; mientras siga atrasada, la penalización se sigue acumulando (no se reasigna sola).
 - **Penalización por actividades atrasadas:** resta los puntos que vale la actividad cuando se atrasa, y otra vez por cada periodo que sigue sin hacerse. Las actividades diarias penalizan el doble. Si la actividad estaba asignada o tomada, se penaliza solo a esa persona; si nadie la tomó, se penaliza a todas.
 - **La frecuencia es el mínimo:** hacer una actividad antes de tiempo no penaliza, y se puede hacer las veces que se quiera.
 - **Interfaz web instalable (PWA)** en el celular, sin tienda de apps.
@@ -33,10 +32,12 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ### Cambiado
 
+- Los mensajes de error de la API dicen "actividad" en lugar de "tarea".
 - Sin `DEV_USER_EMAIL`, todas las rutas `/api/*` piden sesión. El modo desarrollo solo se usa cuando no hay cookie.
 
 ### Agregado
 
+- **Tomar actividades:** `POST /api/tasks/{id}/claim` ("yo me encargo"). No se puede soltar: dura hasta que alguien la hace (si otra persona se la roba, deja de contar; si se deshace ese "hecho", vuelve). No se pueden tomar las asignadas, las que ya tomó otra persona ni las ya hechas en el periodo (`409`). Las actividades traen `claimed_by`. Migración `0004_claims`.
 - **Login con sesión en cookie:** `POST /api/login`, `POST /api/logout` y `PUT /api/me/password` (pide la contraseña actual y cierra las sesiones de los demás dispositivos). Contraseñas con bcrypt; la sesión dura 90 días y se renueva con el uso; 5 intentos fallidos por correo bloquean el login 15 minutos.
 - Comando `cmd/admin` para crear un hogar con sus cuentas (`hogar`) y restablecer contraseñas (`contrasena`); imprime contraseñas temporales. No hay registro abierto.
 - Las cuentas de demostración (`devseed`) tienen la contraseña `demo-1234`.
