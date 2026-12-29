@@ -46,6 +46,32 @@ export type Score = {
 
 export type Scoreboard = { month: string; closed: boolean; scores: Score[] }
 
+export type ProductStatus = "ok" | "low" | "out"
+export type Spot = { id: number; name: string }
+
+export type Product = {
+  id: number
+  name: string
+  place_id: number | null
+  spot_id: number | null
+  where: string // "Refri › Puerta"
+  status: ProductStatus
+}
+
+export type Place = {
+  id: number
+  name: string
+  description: string
+  enabled: boolean
+  spots: Spot[]
+  products: Product[]
+}
+
+export type Pantry = { places: Place[]; unplaced: Product[]; disabled_places: Place[] }
+
+type PlaceInput = { name: string; description: string }
+type ProductInput = { name: string; place_id: number | null; spot_id: number | null }
+
 export type History = {
   year: number
   records: { user: Person; won: number; lost: number; tied: number; points: number }[]
@@ -113,6 +139,23 @@ export const api = {
   undo: (completionId: number) =>
     request<{ task: Task }>("DELETE", `/completions/${completionId}`),
   claim: (id: number) => request<Task>("POST", `/tasks/${id}/claim`),
+
+  // Todo cambio en la despensa responde con la despensa completa.
+  pantry: () => request<Pantry>("GET", "/pantry"),
+  createProduct: (input: ProductInput & { status: ProductStatus }) =>
+    request<Pantry>("POST", "/products", input),
+  updateProduct: (id: number, input: ProductInput) => request<Pantry>("PUT", `/products/${id}`, input),
+  setProductStatus: (id: number, status: ProductStatus) =>
+    request<Pantry>("PUT", `/products/${id}/status`, { status }),
+  deleteProduct: (id: number) => request<Pantry>("DELETE", `/products/${id}`),
+  createPlace: (input: PlaceInput) => request<Pantry>("POST", "/places", input),
+  updatePlace: (id: number, input: PlaceInput) => request<Pantry>("PUT", `/places/${id}`, input),
+  setPlaceEnabled: (id: number, enabled: boolean) =>
+    request<Pantry>("PUT", `/places/${id}/enabled`, { enabled }),
+  createSpot: (placeId: number, name: string) =>
+    request<Pantry>("POST", `/places/${placeId}/spots`, { name }),
+  updateSpot: (id: number, name: string) => request<Pantry>("PUT", `/spots/${id}`, { name }),
+  deleteSpot: (id: number) => request<Pantry>("DELETE", `/spots/${id}`),
 }
 
 /** Los mensajes de la API vienen en minúsculas; en pantalla empiezan con mayúscula. */

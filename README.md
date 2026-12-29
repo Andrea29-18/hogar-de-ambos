@@ -7,7 +7,7 @@ App para organizar las actividades de la casa en equipo, entre las personas que 
 - **Competencia mensual.** Cada actividad vale puntos según su esfuerzo y las atrasadas restan; quien junte más en el mes gana el premio que eligió.
 - **Despensa con ubicación.** Cada producto sabe en qué lugar y en qué parte está ("Refri › Puerta"), y si hay, queda poco o se acabó. Con eso se arma sola la lista de compras.
 
-> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. La interfaz web ya tiene el login, "Hoy", "Competencia" y la edición de actividades; faltan las demás pantallas y los recordatorios. Ver [Plan](#plan).
+> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. La interfaz web ya cubre actividades, competencia y despensa; faltan cambiar la contraseña, poder instalarla y los recordatorios. Ver [Plan](#plan).
 
 ## Stack
 

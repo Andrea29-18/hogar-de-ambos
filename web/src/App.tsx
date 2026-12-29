@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button"
 import { api, ApiError, errorMessage, onUnauthorized, type Household, type User } from "@/lib/api"
 import { Competition } from "@/pages/Competition"
 import { Login } from "@/pages/Login"
+import { Pantry } from "@/pages/Pantry"
+import { PlaceForm, Places } from "@/pages/Places"
+import { ProductForm } from "@/pages/ProductForm"
 import { ScoreboardChoice } from "@/pages/ScoreboardChoice"
 import { Settings } from "@/pages/Settings"
 import { EditTask, NewTask } from "@/pages/TaskForm"
@@ -72,22 +75,59 @@ export function App() {
       return <Login onLogin={check} />
     case "in":
       if (session.household.show_scoreboard === null) return <ScoreboardChoice onChoose={setHousehold} />
-      if (hash === "#configuracion") {
-        return (
-          <Settings household={session.household} onChange={setHousehold} onSignedOut={signedOut} />
-        )
-      }
-      if (hash === "#actividad/nueva") return <NewTask members={session.household.members} />
-      const taskId = hash.match(/^#actividad\/(\d+)$/)?.[1]
-      if (taskId) return <EditTask key={taskId} id={Number(taskId)} members={session.household.members} />
+      return (
+        <Screen
+          hash={hash} user={session.user} household={session.household}
+          onHousehold={setHousehold} onSignedOut={signedOut}
+        />
+      )
+  }
+}
+
+type ScreenProps = {
+  hash: string
+  user: User
+  household: Household
+  onHousehold: (h: Household) => void
+  onSignedOut: () => void
+}
+
+/** Rutas: "#pagina" o "#pagina/id", donde id es un número o "nuevo". */
+function Screen({ hash, user, household, onHousehold, onSignedOut }: ScreenProps) {
+  const [page, param] = hash.slice(1).split("/")
+  const id = /^\d+$/.test(param ?? "") ? Number(param) : undefined
+
+  switch (page) {
+    case "configuracion":
+      return <Settings household={household} onChange={onHousehold} onSignedOut={onSignedOut} />
+    case "actividad":
+      return id ? <EditTask key={id} id={id} members={household.members} /> : <NewTask members={household.members} />
+    case "producto":
+      return <ProductForm key={param} id={id} />
+    case "lugares":
+      return <Places />
+    case "lugar":
+      return <PlaceForm key={param} id={id} />
+    case "competencia":
       return (
         <>
-          {hash === "#competencia" ? (
-            <Competition user={session.user} showScore={session.household.show_scoreboard} />
-          ) : (
-            <Today user={session.user} household={session.household} onHousehold={setHousehold} />
-          )}
-          <NavBar hash={hash === "#competencia" ? hash : ""} />
+          <Competition user={user} showScore={household.show_scoreboard === true} />
+          <NavBar hash="#competencia" />
+        </>
+      )
+    case "despensa":
+    case "compras":
+      return (
+        <>
+          <Pantry shopping={page === "compras"} />
+          <NavBar hash="#despensa" />
+        </>
+      )
+    default:
+      return (
+        <>
+          <Today user={user} household={household} onHousehold={onHousehold} />
+          <NavBar hash="" />
         </>
       )
   }
