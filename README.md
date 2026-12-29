@@ -7,7 +7,7 @@ App para organizar las actividades de la casa en equipo, entre las personas que 
 - **Competencia mensual.** Cada actividad vale puntos según su esfuerzo y las atrasadas restan; quien junte más en el mes gana el premio que eligió.
 - **Despensa con ubicación.** Cada producto sabe en qué lugar y en qué parte está ("Refri › Puerta"), y si hay, queda poco o se acabó. Con eso se arma sola la lista de compras.
 
-> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. Faltan la interfaz web (PWA) y los recordatorios. Ver [Plan](#plan).
+> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. La interfaz web ya cubre actividades, competencia, despensa y cuenta, y se puede instalar como app; faltan los recordatorios y el despliegue. Ver [Plan](#plan).
 
 ## Stack
 
@@ -15,8 +15,8 @@ App para organizar las actividades de la casa en equipo, entre las personas que 
 |---|---|
 | API | Go: `net/http` de la librería estándar + [pgx](https://github.com/jackc/pgx) |
 | Base de datos | PostgreSQL (migraciones SQL embebidas en el binario) |
-| Interfaz | React + TypeScript como PWA *(pendiente)* |
-| Desarrollo | Docker Compose: no necesitas Go ni Postgres instalados |
+| Interfaz | React + TypeScript con Vite, Tailwind CSS y [shadcn/ui](https://ui.shadcn.com) (PWA instalable) |
+| Desarrollo | Docker Compose: no necesitas Go, Node ni Postgres instalados |
 
 ## Empezar
 
@@ -25,12 +25,12 @@ Requisitos: [Docker](https://docs.docker.com/get-docker/) con Compose.
 ```sh
 git clone <url-del-repo> hogar-de-ambos
 cd hogar-de-ambos
-docker compose up -d                                    # Postgres + API en http://localhost:8080
+docker compose up -d                                    # Postgres + API (:8080) + interfaz (:5173)
 docker compose run --rm api go run ./cmd/devseed        # hogar de demostración (Ana y Beto)
 curl http://localhost:8080/api/tasks                    # actividades de hoy (modo desarrollo, sin login)
 ```
 
-Las cuentas de demostración son `ana@demo.local` y `beto@demo.local`, con la contraseña `demo-1234`.
+Abre la interfaz en <http://localhost:5173>. Las cuentas de demostración son `ana@demo.local` y `beto@demo.local`, con la contraseña `demo-1234`.
 
 La primera vez tarda un poco más porque descarga las imágenes y las dependencias de Go.
 
@@ -40,6 +40,12 @@ Para correr cualquier comando de Go dentro del contenedor:
 ./scripts/go.sh test ./...        # Linux / macOS
 .\scripts\go.ps1 test ./...       # Windows (PowerShell)
 ```
+
+### Interfaz y tema
+
+La interfaz está en [`web/`](web/) y recarga sola al guardar un cambio. Para personalizarla, edita [`web/src/theme.css`](web/src/theme.css): ahí están los colores, la tipografía y qué tan redondas son las esquinas. Las decisiones de diseño están en [`web/DESIGN.md`](web/DESIGN.md).
+
+Las dependencias viven en un volumen de Docker. Si quieres que tu editor reconozca los tipos, corre además `npm ci` dentro de `web/`. Por seguridad, [`web/.npmrc`](web/.npmrc) impide que las dependencias ejecuten scripts al instalarse y rechaza versiones con menos de 7 días publicadas.
 
 ### Cuentas y login
 
@@ -55,7 +61,7 @@ Restablecer una contraseña cierra todas las sesiones de esa cuenta. En producci
 
 La sesión se guarda en una cookie `HttpOnly` y `SameSite=Lax` que dura 90 días y se renueva con el uso. Tras 5 intentos fallidos para un mismo correo, el login responde `429` durante 15 minutos.
 
-**Modo desarrollo:** si no hay cookie y `DEV_USER_EMAIL` está definido (en Compose es `ana@demo.local`), la API actúa como ese usuario. Para probar como la otra persona, manda el header `X-Dev-User: beto@demo.local`. En producción `DEV_USER_EMAIL` va vacío.
+**Modo desarrollo:** si no hay cookie y `DEV_USER_EMAIL` está definido (en Compose es `ana@demo.local`), la API actúa como ese usuario. Para probar como la otra persona, manda el header `X-Dev-User: beto@demo.local`. En producción `DEV_USER_EMAIL` va vacío. Esto es para usar la API directamente: la interfaz siempre pide login.
 
 ## Configuración
 
@@ -75,6 +81,12 @@ Variables de entorno (ver [`.env.example`](.env.example)):
 ./scripts/go.sh test ./...
 ```
 
+```sh
+docker compose run --rm --no-deps web npm test          # pruebas de la interfaz
+docker compose run --rm --no-deps web npm run build     # revisa tipos y compila
+```
+
+- `web/src/lib`: textos y reglas de pantalla de las actividades.
 - `internal/schedule`: lógica de frecuencias, sin base de datos.
 - `internal/auth`: contraseñas (bcrypt), tokens de sesión y contraseñas temporales.
 - `internal/store`: utilidades (búsqueda sin acentos).
@@ -105,6 +117,13 @@ Todas las rutas `/api/*`, salvo el login, requieren sesión (o el usuario de des
 | POST | `/api/logout` | Cierra la sesión de este dispositivo |
 | GET | `/api/me` | Quién soy |
 | PUT | `/api/me/password` | `{current, new}`: cambia la contraseña (mínimo 8 caracteres) y cierra las sesiones de los demás dispositivos; `403` si la actual no es correcta |
+
+### Hogar
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/api/household` | Nombre, `members` (integrantes) y `show_scoreboard`: si se ve el marcador (`null` = todavía no se decide) |
+| PUT | `/api/household/scoreboard` | `{enabled}`: mostrar u ocultar el marcador a todo el hogar. Los puntos se cuentan igual |
 
 ### Actividades
 
@@ -190,6 +209,11 @@ internal/schedule/   lógica pura de frecuencias: ¿toca, atrasada o hecha?
 internal/seed/       actividades y lugares iniciales de un hogar nuevo
 internal/store/      acceso a datos (el único paquete con SQL)
 internal/httpapi/    handlers HTTP
+web/                 interfaz (React)
+  src/theme.css      colores, tipografía y esquinas
+  src/lib/           cliente de la API y reglas de pantalla
+  src/components/    componentes (ui/ son los de shadcn/ui)
+  src/pages/         pantallas
 ```
 
 ## Plan
@@ -199,7 +223,7 @@ internal/httpapi/    handlers HTTP
 3. ✅ API de despensa y lista de compras
 4. ✅ Login (una cuenta por persona)
 5. ✅ Tomar actividades, penalizaciones y competencia mensual con premio
-6. Interfaz web instalable (PWA)
+6. ✅ Interfaz web instalable (PWA)
 7. Notificaciones push y despliegue en la nube
 
 Detalle de cambios y pendientes en [CHANGELOG.md](CHANGELOG.md).
