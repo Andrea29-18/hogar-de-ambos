@@ -10,6 +10,14 @@ export type Schedule = {
   windows?: number[][] // 0 = domingo
 }
 
+export type TaskInput = {
+  name: string
+  instructions: string
+  points: number
+  schedule: Schedule
+  assigned_to: number | null
+}
+
 export type TaskState = "overdue" | "due" | "done" | "upcoming" | "on_demand"
 
 export type Task = {
@@ -25,7 +33,7 @@ export type Task = {
 }
 
 /** show_scoreboard: null = el hogar todavía no lo decide. */
-export type Household = { name: string; show_scoreboard: boolean | null }
+export type Household = { name: string; show_scoreboard: boolean | null; members: Person[] }
 
 export type Score = {
   user: Person
@@ -95,6 +103,11 @@ export const api = {
   history: (year: number) => request<History>("GET", `/history?year=${year}`),
   setPrize: (description: string, month: string) =>
     request<Scoreboard>("PUT", "/me/prize", { description, month }),
+  disabledTasks: () => request<Task[] | null>("GET", "/tasks?disabled=1").then((ts) => ts ?? []),
+  createTask: (input: TaskInput) => request<Task>("POST", "/tasks", input),
+  updateTask: (id: number, input: TaskInput) => request<Task>("PUT", `/tasks/${id}`, input),
+  setTaskEnabled: (id: number, enabled: boolean) =>
+    request<Task>("PUT", `/tasks/${id}/enabled`, { enabled }),
   complete: (id: number) =>
     request<{ completion_id: number; task: Task }>("POST", `/tasks/${id}/complete`),
   undo: (completionId: number) =>

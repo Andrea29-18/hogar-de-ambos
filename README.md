@@ -7,7 +7,7 @@ App para organizar las actividades de la casa en equipo, entre las personas que 
 - **Competencia mensual.** Cada actividad vale puntos según su esfuerzo y las atrasadas restan; quien junte más en el mes gana el premio que eligió.
 - **Despensa con ubicación.** Cada producto sabe en qué lugar y en qué parte está ("Refri › Puerta"), y si hay, queda poco o se acabó. Con eso se arma sola la lista de compras.
 
-> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. La interfaz web ya tiene el login, "Hoy" y "Competencia"; faltan las demás pantallas y los recordatorios. Ver [Plan](#plan).
+> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. La interfaz web ya tiene el login, "Hoy", "Competencia" y la edición de actividades; faltan las demás pantallas y los recordatorios. Ver [Plan](#plan).
 
 ## Stack
 
@@ -122,7 +122,7 @@ Todas las rutas `/api/*`, salvo el login, requieren sesión (o el usuario de des
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| GET | `/api/household` | Nombre y `show_scoreboard`: si se ve el marcador (`null` = todavía no se decide) |
+| GET | `/api/household` | Nombre, `members` (integrantes) y `show_scoreboard`: si se ve el marcador (`null` = todavía no se decide) |
 | PUT | `/api/household/scoreboard` | `{enabled}`: mostrar u ocultar el marcador a todo el hogar. Los puntos se cuentan igual |
 
 ### Actividades

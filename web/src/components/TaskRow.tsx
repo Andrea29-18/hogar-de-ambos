@@ -1,10 +1,7 @@
 import { useId, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { Button } from "@/components/ui/button"
 import type { Task } from "@/lib/api"
 import { canClaim, isBig, isSteal, pointsText, responsible, scheduleText, statusText } from "@/lib/tasks"
@@ -89,34 +86,21 @@ export function TaskRow({ task, myId, busy, onComplete, onClaim }: Props) {
       <div id={detailsId} hidden={!open} className="space-y-3 pr-3 pb-4 pl-[4.75rem] text-sm">
         <p className="text-muted-foreground">{scheduleText(task.schedule)}</p>
         {task.instructions && <p className="break-words whitespace-pre-line">{task.instructions}</p>}
-        {canClaim(task) && <ClaimButton task={task} busy={busy} onClaim={onClaim} />}
+        <div className="flex flex-wrap gap-2">
+          {canClaim(task) && (
+            <ConfirmButton
+              action="Yo me encargo" title={`¿Te encargas de “${task.name}”?`} busy={busy}
+              onConfirm={onClaim} aria-label={`Yo me encargo: ${task.name}`}
+            >
+              No la podrás soltar: es tuya hasta que alguien la haga. Si se atrasa, los puntos se te
+              restan solo a ti.
+            </ConfirmButton>
+          )}
+          <Button variant="ghost" className="h-11" asChild>
+            <a href={`#actividad/${task.id}`} aria-label={`Editar: ${task.name}`}>Editar</a>
+          </Button>
+        </div>
       </div>
     </li>
-  )
-}
-
-/** Pide confirmación porque una actividad tomada no se puede soltar. */
-function ClaimButton({ task, busy, onClaim }: Pick<Props, "task" | "busy" | "onClaim">) {
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" aria-busy={busy} className="h-11" aria-label={`Yo me encargo: ${task.name}`}>
-          Yo me encargo
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>¿Te encargas de “{task.name}”?</AlertDialogTitle>
-          <AlertDialogDescription>
-            No la podrás soltar: es tuya hasta que alguien la haga. Si se atrasa, los puntos se te
-            restan solo a ti.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction onClick={() => busy || onClaim()}>Yo me encargo</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }

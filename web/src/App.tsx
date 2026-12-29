@@ -7,6 +7,7 @@ import { Competition } from "@/pages/Competition"
 import { Login } from "@/pages/Login"
 import { ScoreboardChoice } from "@/pages/ScoreboardChoice"
 import { Settings } from "@/pages/Settings"
+import { EditTask, NewTask } from "@/pages/TaskForm"
 import { Today } from "@/pages/Today"
 
 type Session =
@@ -76,6 +77,9 @@ export function App() {
           <Settings household={session.household} onChange={setHousehold} onSignedOut={signedOut} />
         )
       }
+      if (hash === "#actividad/nueva") return <NewTask members={session.household.members} />
+      const taskId = hash.match(/^#actividad\/(\d+)$/)?.[1]
+      if (taskId) return <EditTask key={taskId} id={Number(taskId)} members={session.household.members} />
       return (
         <>
           {hash === "#competencia" ? (
