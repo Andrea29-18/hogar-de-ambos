@@ -6,9 +6,8 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## Pendiente para el MVP
 
-- **Marcador en vivo** que cada quien puede ocultar o mostrar en la interfaz, y la vista del historial anual ("wrapped"). *(La API ya los da.)*
-- **Robar actividades:** cualquiera puede hacer una actividad asignada a otra persona y se lleva los puntos. *(La API ya lo permite; falta mostrarlo en la interfaz.)*
-- **Interfaz web instalable (PWA)** en el celular, sin tienda de apps.
+- **Competencia en la interfaz:** elegir el premio y ver el historial anual ("wrapped"). *(La API ya los da; el marcador en vivo ya está en "Hoy".)*
+- **Interfaz web instalable (PWA)** en el celular, sin tienda de apps. *(Ya están el login y la pantalla "Hoy"; faltan crear y editar actividades, competencia, despensa, cambiar la contraseña y que se pueda instalar.)*
 - **Notificaciones push** (Android):
   - Diario a las 6:00: las actividades del día.
   - Domingo a las 12:00: las actividades de la semana.
@@ -31,6 +30,12 @@ Todos los cambios importantes del proyecto. Formato basado en
 ### Agregado
 
 - **Decidir si se ve el marcador:** es una decisión del hogar y vale para todas las personas. `GET /api/household` da `show_scoreboard` (`null` = todavía no se decide) y `PUT /api/household/scoreboard` la cambia. Los puntos se cuentan igual. Migración `0008_show_scoreboard`.
+- **Interfaz web** en `web/` (React + TypeScript, Vite, Tailwind CSS y shadcn/ui), pensada primero para el celular y en colores claros. Usa Node 26 (LTS) dentro de Docker. Corre con Docker Compose en `http://localhost:5173`.
+- Pantallas de login y de configuración (marcador y cerrar sesión).
+- Pantalla **"Hoy"**: actividades agrupadas por estado, con sus instrucciones; marcar como hecha (con "Deshacer" durante 10 segundos), tomar ("Yo me encargo", con confirmación) y robar las que le tocan a otra persona.
+- **Marcador en vivo** en "Hoy": puntos de cada quien, quién va ganando, días que quedan y tu premio. La primera vez que alguien entra, la app pregunta si el hogar lo quiere ver; después se cambia en **Configuración**, para todas las personas.
+- Dependencias de la interfaz protegidas (`web/.npmrc`): no ejecutan scripts al instalarse y solo se aceptan versiones con al menos 7 días publicadas.
+- Tema personalizable: colores, tipografía y esquinas se cambian en `web/src/theme.css`.
 
 ## [0.3.0] - 2026-12-28
 
