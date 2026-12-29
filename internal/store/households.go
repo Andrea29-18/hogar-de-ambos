@@ -27,7 +27,8 @@ type Household struct {
 	Name string `json:"name"`
 	// ShowScoreboard: si se ve el marcador. Puntero porque hay tres casos:
 	// sí, no y "todavía no lo deciden" (null).
-	ShowScoreboard *bool `json:"show_scoreboard"`
+	ShowScoreboard *bool    `json:"show_scoreboard"`
+	Members        []Person `json:"members"`
 }
 
 func (s *Store) Household(ctx context.Context, hh int64) (Household, error) {
@@ -37,6 +38,14 @@ func (s *Store) Household(ctx context.Context, hh int64) (Household, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Household{}, ErrNotFound
 	}
+	if err != nil {
+		return Household{}, err
+	}
+	rows, err := s.db.Query(ctx, `SELECT id, name FROM users WHERE household_id = $1 ORDER BY id`, hh)
+	if err != nil {
+		return Household{}, err
+	}
+	h.Members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Person])
 	return h, err
 }
 

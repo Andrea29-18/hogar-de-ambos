@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { ArrowLeft } from "lucide-react"
 
+import { DisabledTasks } from "@/components/DisabledTasks"
+import { PageHeader } from "@/components/PageHeader"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -28,12 +29,7 @@ export function Settings({ household, onChange, onSignedOut }: Props) {
 
   return (
     <main className="mx-auto max-w-xl px-4 pt-4 pb-24">
-      <header className="mb-6 flex items-center gap-2">
-        <Button variant="ghost" className="-ml-2 size-11" asChild>
-          <a href="#" aria-label="Volver a Hoy"><ArrowLeft /></a>
-        </Button>
-        <h1 className="font-score text-3xl leading-none font-bold">Configuración</h1>
-      </header>
+      <PageHeader title="Configuración" back={{ href: "#", label: "Hoy" }} />
 
       <div className="flex items-center justify-between gap-6 rounded-lg border bg-card p-4">
         <div className="space-y-1">
@@ -49,8 +45,10 @@ export function Settings({ household, onChange, onSignedOut }: Props) {
         />
       </div>
 
+      <DisabledTasks />
+
       <Button
-        variant="outline" className="mt-8 h-11 w-full" disabled={busy}
+        variant="outline" className="mt-10 h-11 w-full" disabled={busy}
         onClick={() => run(async () => { await api.logout(); onSignedOut() })}
       >
         Cerrar sesión

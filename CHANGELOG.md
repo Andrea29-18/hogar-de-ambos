@@ -6,7 +6,7 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## Pendiente para el MVP
 
-- **Interfaz web instalable (PWA)** en el celular, sin tienda de apps. *(Ya están el login, "Hoy" y "Competencia"; faltan crear y editar actividades, despensa, cambiar la contraseña y que se pueda instalar.)*
+- **Interfaz web instalable (PWA)** en el celular, sin tienda de apps. *(Ya están el login, "Hoy" y "Competencia"; faltan despensa, cambiar la contraseña y que se pueda instalar.)*
 - **Notificaciones push** (Android):
   - Diario a las 6:00: las actividades del día.
   - Domingo a las 12:00: las actividades de la semana.
@@ -34,6 +34,7 @@ Todos los cambios importantes del proyecto. Formato basado en
 - Pantalla **"Hoy"**: lista compacta por estado, con las que valen más puntos primero y más grandes; el color de la ficha dice de quién es cada una (libre, tuya o de tu rival) y al tocarla se ven sus instrucciones. Se puede marcar como hecha (con "Deshacer" durante 10 segundos), tomar ("Yo me encargo", con confirmación) y robar las que le tocan a otra persona.
 - **Marcador en vivo** en "Hoy": puntos de cada quien, quién va ganando, días que quedan y tu premio. Al hacer una actividad su ficha vuela al marcador, que te sigue en pequeño al bajar por la lista. La primera vez que alguien entra, la app pregunta si el hogar lo quiere ver; después se cambia en **Configuración**, para todas las personas.
 - Pantalla **"Competencia"**: elegir tu premio de este mes y del siguiente, ver el de la otra persona y los meses ganados de cada año.
+- **Crear, editar y deshabilitar actividades** desde la interfaz; las deshabilitadas se reactivan en Configuración. `GET /api/household` ahora incluye `members`.
 - Barra de navegación inferior.
 - Identidad visual documentada en `web/DESIGN.md`.
 - Dependencias de la interfaz protegidas (`web/.npmrc`): no ejecutan scripts al instalarse y solo se aceptan versiones con al menos 7 días publicadas.

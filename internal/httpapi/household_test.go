@@ -42,3 +42,15 @@ func TestMostrarMarcadorEsDelHogar(t *testing.T) {
 		t.Fatal("la decisión se pasó a otro hogar")
 	}
 }
+
+func TestIntegrantesDelHogar(t *testing.T) {
+	e, users, _ := setup(t)
+	var h store.Household
+	if code := e.do("GET", "/api/household", "", nil, &h); code != 200 {
+		t.Fatalf("GET /api/household = %d", code)
+	}
+	// Solo las personas de este hogar, aunque la base tenga otros.
+	if len(h.Members) != 2 || h.Members[0].ID != users[0].ID || h.Members[1].Name != "Beto" {
+		t.Fatalf("integrantes = %+v", h.Members)
+	}
+}

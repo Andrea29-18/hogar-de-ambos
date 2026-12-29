@@ -2,7 +2,7 @@ package httpapi
 
 import "net/http"
 
-// GET /api/household → nombre del hogar y si se ve el marcador.
+// GET /api/household → nombre del hogar, integrantes y si se ve el marcador.
 func (s *Server) getHousehold(w http.ResponseWriter, r *http.Request) {
 	h, err := s.store.Household(r.Context(), userFrom(r.Context()).HouseholdID)
 	if err != nil {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Settings } from "lucide-react"
+import { Plus, Settings } from "lucide-react"
 import { toast } from "sonner"
 
 import { LoadError } from "@/components/LoadError"
@@ -88,9 +88,14 @@ export function Today({ user, household, onHousehold }: Props) {
       <header className="mx-auto max-w-xl px-4 pt-4">
         <div className="mb-3 flex items-center justify-between gap-4">
           <h1 className="font-score text-3xl leading-none font-bold">Hola, {user.name}</h1>
-          <Button variant="ghost" className="-mr-2 size-11" asChild>
-            <a href="#configuracion" aria-label="Configuración"><Settings className="size-5" /></a>
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button variant="outline" className="h-11" asChild>
+              <a href="#actividad/nueva" aria-label="Nueva actividad"><Plus />Nueva</a>
+            </Button>
+            <Button variant="ghost" className="-mr-2 size-11" asChild>
+              <a href="#configuracion" aria-label="Configuración"><Settings className="size-5" /></a>
+            </Button>
+          </div>
         </div>
         {board && showScore && <ScoreBoard board={board} myId={user.id} target={scoreTarget} />}
       </header>
@@ -112,7 +117,7 @@ export function Today({ user, household, onHousehold }: Props) {
 
         {error && <LoadError message={error} onRetry={reload} />}
         {!tasks && !error && <p className="text-muted-foreground">Cargando…</p>}
-        {tasks?.length === 0 && <p>Todavía no hay actividades en este hogar.</p>}
+        {tasks?.length === 0 && <p>Todavía no hay actividades. Crea la primera con “Nueva”.</p>}
 
         <div className="space-y-8">
           {SECTIONS.map(({ state, title }) => {
