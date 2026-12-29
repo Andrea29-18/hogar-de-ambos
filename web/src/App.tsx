@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import { api, ApiError, errorMessage, type Household, type User } from "@/lib/api"
+import { api, ApiError, errorMessage, onUnauthorized, type Household, type User } from "@/lib/api"
 import { Login } from "@/pages/Login"
 import { ScoreboardChoice } from "@/pages/ScoreboardChoice"
 import { Settings } from "@/pages/Settings"
@@ -34,20 +34,21 @@ export function App() {
       const [user, household] = await Promise.all([api.me(), api.household()])
       setSession({ state: "in", user, household })
     } catch (err) {
-      // 401 = no hay sesión. Cualquier otro error no debe mandar al login.
-      if (err instanceof ApiError && err.status === 401) setSession({ state: "out" })
-      else setSession({ state: "error", message: errorMessage(err) })
+      // Del 401 (no hay sesión) se encarga onUnauthorized; lo demás no debe mandar al login.
+      if (err instanceof ApiError && err.status === 401) return
+      setSession({ state: "error", message: errorMessage(err) })
     }
   }, [])
-
-  useEffect(() => {
-    void check()
-  }, [check])
 
   const signedOut = useCallback(() => {
     location.hash = ""
     setSession({ state: "out" })
   }, [])
+
+  useEffect(() => {
+    onUnauthorized(signedOut)
+    void check()
+  }, [check, signedOut])
 
   const setHousehold = useCallback(
     (household: Household) => setSession((s) => (s.state === "in" ? { ...s, household } : s)),
@@ -76,7 +77,7 @@ export function App() {
       return (
         <Today
           user={session.user} household={session.household}
-          onHousehold={setHousehold} onSignedOut={signedOut}
+          onHousehold={setHousehold}
         />
       )
   }

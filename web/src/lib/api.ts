@@ -47,6 +47,13 @@ export class ApiError extends Error {
   }
 }
 
+let unauthorized = () => {}
+
+/** Qué hacer cuando la API dice que ya no hay sesión, desde cualquier pantalla. */
+export function onUnauthorized(handler: () => void) {
+  unauthorized = handler
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response
   try {
@@ -60,6 +67,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null)
+    // En el login un 401 significa "contraseña incorrecta", no sesión vencida.
+    if (res.status === 401 && path !== "/login") unauthorized()
     throw new ApiError(res.status, data?.error ?? "algo salió mal")
   }
   return res.status === 204 ? (undefined as T) : res.json()

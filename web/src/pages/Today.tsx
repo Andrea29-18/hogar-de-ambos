@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Settings } from "lucide-react"
 import { toast } from "sonner"
 
+import { LoadError } from "@/components/LoadError"
 import { ScoreBoard } from "@/components/ScoreBoard"
 import { TaskRow } from "@/components/TaskRow"
 import { Button } from "@/components/ui/button"
-import {
-  api, ApiError, errorMessage, type Household, type Scoreboard, type Task, type TaskState, type User,
-} from "@/lib/api"
+import { api, type Household, type Task, type TaskState, type User } from "@/lib/api"
 import { fly } from "@/lib/fly"
 import { pointsAtStake } from "@/lib/score"
 import { byPoints, pointsText } from "@/lib/tasks"
+import { toastError } from "@/lib/toastError"
+import { useLoad } from "@/lib/useLoad"
 
 const SECTIONS: { state: TaskState; title: string }[] = [
   { state: "overdue", title: "Atrasadas" },
@@ -20,55 +21,28 @@ const SECTIONS: { state: TaskState; title: string }[] = [
   { state: "on_demand", title: "Cuando haga falta" },
 ]
 
+async function loadToday() {
+  const [tasks, board, household] = await Promise.all([api.tasks(), api.scoreboard(), api.household()])
+  return { tasks, board, household }
+}
+
 type Props = {
   user: User
   household: Household
   onHousehold: (h: Household) => void
-  onSignedOut: () => void
 }
 
-export function Today({ user, household, onHousehold, onSignedOut }: Props) {
-  const [tasks, setTasks] = useState<Task[] | null>(null)
-  const [board, setBoard] = useState<Scoreboard | null>(null)
-  const [error, setError] = useState("")
+export function Today({ user, household, onHousehold }: Props) {
+  const { data, error, reload } = useLoad(loadToday)
   const [busy, setBusy] = useState(false)
-  const lastLoad = useRef(0)
   const scoreTarget = useRef<Element | null>(null)
+  const tasks = data?.tasks
+  const board = data?.board
 
-  const fail = useCallback(
-    (err: unknown) => {
-      if (err instanceof ApiError && err.status === 401) onSignedOut()
-      else toast.error(errorMessage(err))
-    },
-    [onSignedOut],
-  )
-
-  const load = useCallback(async () => {
-    const n = ++lastLoad.current
-    try {
-      const [ts, sb, hh] = await Promise.all([api.tasks(), api.scoreboard(), api.household()])
-      if (n !== lastLoad.current) return // ya hay una carga más nueva
-      setTasks(ts)
-      setBoard(sb)
-      onHousehold(hh) // la otra persona pudo ocultar o mostrar el marcador
-      setError("")
-    } catch (err) {
-      if (n !== lastLoad.current) return
-      if (err instanceof ApiError && err.status === 401) onSignedOut()
-      else setError(errorMessage(err))
-    }
-  }, [onHousehold, onSignedOut])
-
-  // Carga al entrar y cada vez que se vuelve a la app: la otra persona pudo
-  // haber hecho algo, o ya es otro día.
+  // La otra persona pudo ocultar o mostrar el marcador.
   useEffect(() => {
-    void load()
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void load()
-    }
-    document.addEventListener("visibilitychange", onVisible)
-    return () => document.removeEventListener("visibilitychange", onVisible)
-  }, [load])
+    if (data) onHousehold(data.household)
+  }, [data, onHousehold])
 
   // Tras cada acción se recarga la lista, también si falló: un 409 significa
   // que la otra persona se adelantó y lo que se ve ya es viejo.
@@ -77,9 +51,9 @@ export function Today({ user, household, onHousehold, onSignedOut }: Props) {
     try {
       await action()
     } catch (err) {
-      fail(err)
+      toastError(err)
     }
-    await load()
+    await reload()
     setBusy(false)
   }
 
@@ -136,12 +110,7 @@ export function Today({ user, household, onHousehold, onSignedOut }: Props) {
           </p>
         )}
 
-        {error && (
-          <div role="alert" className="mb-6 flex items-center justify-between gap-4 rounded-lg border p-4">
-            <span>{error}</span>
-            <Button variant="outline" onClick={load}>Reintentar</Button>
-          </div>
-        )}
+        {error && <LoadError message={error} onRetry={reload} />}
         {!tasks && !error && <p className="text-muted-foreground">Cargando…</p>}
         {tasks?.length === 0 && <p>Todavía no hay actividades en este hogar.</p>}
 

@@ -1,11 +1,11 @@
 import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { api, ApiError, errorMessage, type Household } from "@/lib/api"
+import { api, type Household } from "@/lib/api"
+import { toastError } from "@/lib/toastError"
 
 type Props = {
   household: Household
@@ -21,8 +21,7 @@ export function Settings({ household, onChange, onSignedOut }: Props) {
     try {
       await action()
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) return onSignedOut()
-      toast.error(errorMessage(err))
+      toastError(err)
     }
     setBusy(false)
   }
