@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { api, type Household } from "@/lib/api"
+import { useInstall } from "@/lib/install"
 import { toastError } from "@/lib/toastError"
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
 
 export function Settings({ household, onChange, onSignedOut }: Props) {
   const [busy, setBusy] = useState(false)
+  const install = useInstall()
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
@@ -47,12 +49,21 @@ export function Settings({ household, onChange, onSignedOut }: Props) {
 
       <DisabledTasks />
 
-      <Button
-        variant="outline" className="mt-10 h-11 w-full" disabled={busy}
-        onClick={() => run(async () => { await api.logout(); onSignedOut() })}
-      >
-        Cerrar sesión
-      </Button>
+      <section className="mt-10 space-y-3">
+        <h2 className="font-score text-2xl leading-none font-semibold">Tu cuenta</h2>
+        {install && (
+          <Button className="h-12 w-full" onClick={install}>Instalar en este dispositivo</Button>
+        )}
+        <Button variant="outline" className="h-12 w-full" asChild>
+          <a href="#contrasena">Cambiar contraseña</a>
+        </Button>
+        <Button
+          variant="outline" className="h-12 w-full" disabled={busy}
+          onClick={() => run(async () => { await api.logout(); onSignedOut() })}
+        >
+          Cerrar sesión
+        </Button>
+      </section>
     </main>
   )
 }

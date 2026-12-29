@@ -118,6 +118,8 @@ export const api = {
   me: () => request<User>("GET", "/me"),
   login: (email: string, password: string) =>
     request<User>("POST", "/login", { email, password }),
+  changePassword: (current: string, next: string) =>
+    request<void>("PUT", "/me/password", { current, new: next }),
   logout: () => request<void>("POST", "/logout"),
   household: () => request<Household>("GET", "/household"),
   setShowScoreboard: (enabled: boolean) =>

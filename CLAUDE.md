@@ -1,6 +1,6 @@
 # Hogar de ambos
 
-App en equipo para las actividades de la casa: frecuencias, competencia mensual por puntos y despensa con ubicación. API en Go + PostgreSQL. Interfaz en React + TypeScript (`web/`), en desarrollo. Ver [README.md](README.md) y [CHANGELOG.md](CHANGELOG.md).
+App en equipo para las actividades de la casa: frecuencias, competencia mensual por puntos y despensa con ubicación. API en Go + PostgreSQL. Interfaz en React + TypeScript, PWA instalable (`web/`). Ver [README.md](README.md) y [CHANGELOG.md](CHANGELOG.md).
 
 ## Reglas
 

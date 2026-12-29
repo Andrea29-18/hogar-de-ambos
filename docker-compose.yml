@@ -31,7 +31,9 @@ services:
       - "8080:8080"
     volumes:
       - .:/src
-      - casa-gocache:/root/go # cache de módulos: no se descargan cada vez
+      # Módulos y compilación de Go: no se descargan ni compilan de nuevo en cada comando.
+      - casa-gocache:/go/pkg/mod
+      - casa-gobuild:/root/.cache/go-build
     depends_on:
       db:
         condition: service_healthy
@@ -53,4 +55,5 @@ services:
 volumes:
   casa-db:
   casa-gocache:
+  casa-gobuild:
   casa-node-modules:

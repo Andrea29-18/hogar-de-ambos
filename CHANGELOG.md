@@ -6,7 +6,6 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## Pendiente para el MVP
 
-- **Interfaz web instalable (PWA)** en el celular, sin tienda de apps. *(Ya están el login, "Hoy", "Competencia" y "Despensa"; faltan cambiar la contraseña y que se pueda instalar.)*
 - **Notificaciones push** (Android):
   - Diario a las 6:00: las actividades del día.
   - Domingo a las 12:00: las actividades de la semana.
@@ -36,10 +35,16 @@ Todos los cambios importantes del proyecto. Formato basado en
 - Pantalla **"Competencia"**: elegir tu premio de este mes y del siguiente, ver el de la otra persona y los meses ganados de cada año.
 - **Crear, editar y deshabilitar actividades** desde la interfaz; las deshabilitadas se reactivan en Configuración. `GET /api/household` ahora incluye `members`.
 - Pantalla **"Despensa"**: productos por lugar con buscador, su estado (hay, queda poco, se acabó) y la lista **"Por comprar"**; agregar, editar y borrar productos, y administrar lugares y ubicaciones.
+- **Cambiar la contraseña** desde Configuración.
+- **Instalable como app (PWA):** manifiesto, íconos y service worker; abre aunque no haya conexión (los datos sí la necesitan). Para instalarla en el celular hace falta HTTPS, es decir, el despliegue.
 - Barra de navegación inferior.
 - Identidad visual documentada en `web/DESIGN.md`.
 - Dependencias de la interfaz protegidas (`web/.npmrc`): no ejecutan scripts al instalarse y solo se aceptan versiones con al menos 7 días publicadas.
 - Tema personalizable: colores, tipografía y esquinas se cambian en `web/src/theme.css`.
+
+### Corregido
+
+- La caché de Go en Docker Compose apuntaba a una carpeta equivocada: cada comando volvía a descargar y compilar todo.
 
 ## [0.3.0] - 2026-12-28
 
