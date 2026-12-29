@@ -22,6 +22,32 @@ type NewUser struct {
 	Name, Email, PasswordHash string
 }
 
+// Household son los datos y ajustes que comparte todo el hogar.
+type Household struct {
+	Name string `json:"name"`
+	// ShowScoreboard: si se ve el marcador. Puntero porque hay tres casos:
+	// sí, no y "todavía no lo deciden" (null).
+	ShowScoreboard *bool `json:"show_scoreboard"`
+}
+
+func (s *Store) Household(ctx context.Context, hh int64) (Household, error) {
+	var h Household
+	err := s.db.QueryRow(ctx, `SELECT name, show_scoreboard FROM households WHERE id = $1`, hh).
+		Scan(&h.Name, &h.ShowScoreboard)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Household{}, ErrNotFound
+	}
+	return h, err
+}
+
+func (s *Store) SetShowScoreboard(ctx context.Context, hh int64, show bool) (Household, error) {
+	tag, err := s.db.Exec(ctx, `UPDATE households SET show_scoreboard = $2 WHERE id = $1`, hh, show)
+	if err := affected(tag.RowsAffected(), err); err != nil {
+		return Household{}, err
+	}
+	return s.Household(ctx, hh)
+}
+
 // CreateHousehold crea el hogar, sus personas y las tareas iniciales,
 // todo en una transacción: si algo falla, no queda nada a medias.
 func (s *Store) CreateHousehold(ctx context.Context, name string, members []NewUser) ([]User, error) {

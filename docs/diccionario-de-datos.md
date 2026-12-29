@@ -57,6 +57,7 @@ documento en el mismo commit que la migración.
 | Término | En el código | Definición |
 |---|---|---|
 | Marcador | `Scoreboard` | Puntos de cada integrante en un mes: ganados por actividades hechas menos penalizaciones. Se calcula, no se guarda. |
+| Mostrar marcador | `show_scoreboard` | Decisión del hogar: si se ve o no el marcador. Vale para todos los integrantes; los puntos se cuentan igual. |
 | Premio | `prize` · tabla `prizes` | Lo que elige cada integrante para sí si gana el mes. |
 | Resultado | `result`: `won`, `lost`, `tied` | Gana quien tiene más puntos; si varias personas empatan arriba, empatan; las demás pierden. En el mes en curso dice cómo va. |
 | Mes cerrado | `closed` | Mes que ya terminó: su resultado ya no cambia. |
@@ -114,6 +115,7 @@ Convenciones:
 |---|---|---|---|---|
 | `id` | BIGSERIAL | no | autoincremental | Identificador (PK) |
 | `name` | TEXT | no | | Nombre del hogar |
+| `show_scoreboard` | BOOLEAN | sí | | Si se ve el marcador, para todo el hogar. `NULL` = todavía no se decide y la app lo pregunta |
 | `created_at` | TIMESTAMPTZ | no | `now()` | Fecha de creación |
 
 ### `users`: integrantes

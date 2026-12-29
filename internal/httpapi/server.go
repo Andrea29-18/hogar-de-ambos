@@ -37,6 +37,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("GET /api/me", s.requireUser(s.me))
 	mux.HandleFunc("PUT /api/me/password", s.requireUser(s.changePassword))
+	mux.HandleFunc("GET /api/household", s.requireUser(s.getHousehold))
+	mux.HandleFunc("PUT /api/household/scoreboard", s.requireUser(s.setShowScoreboard))
 	mux.HandleFunc("GET /api/tasks", s.requireUser(s.listTasks))
 	mux.HandleFunc("POST /api/tasks", s.requireUser(s.createTask))
 	mux.HandleFunc("PUT /api/tasks/{id}", s.requireUser(s.updateTask))

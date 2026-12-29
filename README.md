@@ -106,6 +106,13 @@ Todas las rutas `/api/*`, salvo el login, requieren sesión (o el usuario de des
 | GET | `/api/me` | Quién soy |
 | PUT | `/api/me/password` | `{current, new}`: cambia la contraseña (mínimo 8 caracteres) y cierra las sesiones de los demás dispositivos; `403` si la actual no es correcta |
 
+### Hogar
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/api/household` | Nombre y `show_scoreboard`: si se ve el marcador (`null` = todavía no se decide) |
+| PUT | `/api/household/scoreboard` | `{enabled}`: mostrar u ocultar el marcador a todo el hogar. Los puntos se cuentan igual |
+
 ### Actividades
 
 | Método | Ruta | Qué hace |
