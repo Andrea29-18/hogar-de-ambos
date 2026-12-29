@@ -1,0 +1,43 @@
+/*
+ * Tema de la app: este es el archivo para personalizarla.
+ *
+ * Paleta base:
+ *   #001219 tinta     #005f73 petróleo  #0a9396 turquesa  #94d2bd menta   #e9d8a6 arena
+ *   #ee9b00 ámbar     #ca6702 ocre      #bb3e03 teja      #ae2012 rojo    #9b2226 vino
+ *
+ * Los tonos vivos van en superficies grandes y la tinta se usa solo para texto.
+ * Cada color tiene su pareja "-foreground": el texto que va encima. Si cambias
+ * uno, revisa que el texto se siga leyendo (contraste mínimo 4.5 a 1).
+ */
+:root {
+  color-scheme: light;
+
+  --font-app: system-ui, sans-serif;
+  --font-score: "Barlow Condensed", system-ui, sans-serif; /* puntos y títulos */
+  --radius: 0.875rem; /* qué tan redondas son las esquinas */
+
+  /* Competencia: tú contra la otra persona. */
+  --me: #94d2bd;
+  --me-foreground: #001219;
+  --rival: #ee9b00;
+  --rival-foreground: #001219;
+
+  --background: #f3faf8;
+  --foreground: #001219;
+  --card: #ffffff;
+  --card-foreground: #001219;
+  --popover: #ffffff;
+  --popover-foreground: #001219;
+  --primary: #087e81; /* botones: el turquesa, un poco más profundo para que se lea */
+  --primary-foreground: #ffffff;
+  --secondary: #dff2eb;
+  --secondary-foreground: #005f73;
+  --muted: #e6f1ee;
+  --muted-foreground: #47646b;
+  --accent: #dff2eb;
+  --accent-foreground: #005f73;
+  --destructive: #ae2012; /* errores y actividades atrasadas */
+  --border: #d3e6e0;
+  --input: #a3c4bd;
+  --ring: #0a9396;
+}

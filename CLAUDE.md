@@ -1,6 +1,6 @@
 # Hogar de ambos
 
-App en equipo para las actividades de la casa: frecuencias, competencia mensual por puntos y despensa con ubicación. API en Go + PostgreSQL. La interfaz (PWA) está pendiente. Ver [README.md](README.md) y [CHANGELOG.md](CHANGELOG.md).
+App en equipo para las actividades de la casa: frecuencias, competencia mensual por puntos y despensa con ubicación. API en Go + PostgreSQL. Interfaz en React + TypeScript (`web/`), en desarrollo. Ver [README.md](README.md) y [CHANGELOG.md](CHANGELOG.md).
 
 ## Reglas
 
@@ -17,15 +17,17 @@ App en equipo para las actividades de la casa: frecuencias, competencia mensual 
 Go corre dentro de Docker (skill `desarrollo`):
 
 ```sh
-docker compose up -d                          # Postgres + API en :8080
+docker compose up -d                          # Postgres + API en :8080 + interfaz en :5173
 docker compose run --rm api go test ./...     # pruebas (incluye integración)
 ```
 
-Antes de cada commit con código: `gofmt -l .` vacío, `go vet ./...` y `go test ./...` en verde.
+Antes de cada commit con código: `gofmt -l .` vacío, `go vet ./...` y `go test ./...` en verde. Si cambia `web/`: `npm test` y `npm run build` en el servicio `web`.
 
 ## Arquitectura
 
 `httpapi` (HTTP) → `store` (único paquete con SQL) → PostgreSQL; `schedule` y `auth` son dominio puro y no dependen de nada del proyecto. No agregar interfaces "por si acaso".
+
+`web/`: `lib` (cliente de la API y reglas puras) ← `components` ← `pages`. Colores solo con las variables de `web/src/theme.css`, nunca fijos en los componentes.
 
 ## Retomar
 
