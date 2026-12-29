@@ -7,7 +7,7 @@ App para organizar las actividades de la casa en equipo, entre las personas que 
 - **Competencia mensual.** Cada actividad vale puntos según su esfuerzo y las atrasadas restan; quien junte más en el mes gana el premio que eligió.
 - **Despensa con ubicación.** Cada producto sabe en qué lugar y en qué parte está ("Refri › Puerta"), y si hay, queda poco o se acabó. Con eso se arma sola la lista de compras.
 
-> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. La interfaz web ya cubre actividades, competencia y despensa; faltan cambiar la contraseña, poder instalarla y los recordatorios. Ver [Plan](#plan).
+> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. La interfaz web ya cubre actividades, competencia, despensa y cuenta, y se puede instalar como app; faltan los recordatorios y el despliegue. Ver [Plan](#plan).
 
 ## Stack
 
@@ -15,7 +15,7 @@ App para organizar las actividades de la casa en equipo, entre las personas que 
 |---|---|
 | API | Go: `net/http` de la librería estándar + [pgx](https://github.com/jackc/pgx) |
 | Base de datos | PostgreSQL (migraciones SQL embebidas en el binario) |
-| Interfaz | React + TypeScript con Vite, Tailwind CSS y [shadcn/ui](https://ui.shadcn.com) *(en desarrollo; será PWA)* |
+| Interfaz | React + TypeScript con Vite, Tailwind CSS y [shadcn/ui](https://ui.shadcn.com) (PWA instalable) |
 | Desarrollo | Docker Compose: no necesitas Go, Node ni Postgres instalados |
 
 ## Empezar
@@ -223,7 +223,7 @@ web/                 interfaz (React)
 3. ✅ API de despensa y lista de compras
 4. ✅ Login (una cuenta por persona)
 5. ✅ Tomar actividades, penalizaciones y competencia mensual con premio
-6. Interfaz web instalable (PWA) — *en curso*
+6. ✅ Interfaz web instalable (PWA)
 7. Notificaciones push y despliegue en la nube
 
 Detalle de cambios y pendientes en [CHANGELOG.md](CHANGELOG.md).

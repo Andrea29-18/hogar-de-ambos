@@ -6,6 +6,7 @@ import { api, ApiError, errorMessage, onUnauthorized, type Household, type User 
 import { Competition } from "@/pages/Competition"
 import { Login } from "@/pages/Login"
 import { Pantry } from "@/pages/Pantry"
+import { Password } from "@/pages/Password"
 import { PlaceForm, Places } from "@/pages/Places"
 import { ProductForm } from "@/pages/ProductForm"
 import { ScoreboardChoice } from "@/pages/ScoreboardChoice"
@@ -100,6 +101,8 @@ function Screen({ hash, user, household, onHousehold, onSignedOut }: ScreenProps
   switch (page) {
     case "configuracion":
       return <Settings household={household} onChange={onHousehold} onSignedOut={onSignedOut} />
+    case "contrasena":
+      return <Password email={user.email} />
     case "actividad":
       return id ? <EditTask key={id} id={id} members={household.members} /> : <NewTask members={household.members} />
     case "producto":
