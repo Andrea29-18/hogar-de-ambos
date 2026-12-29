@@ -3,12 +3,14 @@ import { Settings } from "lucide-react"
 import { toast } from "sonner"
 
 import { ScoreBoard } from "@/components/ScoreBoard"
-import { TaskCard } from "@/components/TaskCard"
+import { TaskRow } from "@/components/TaskRow"
 import { Button } from "@/components/ui/button"
 import {
   api, ApiError, errorMessage, type Household, type Scoreboard, type Task, type TaskState, type User,
 } from "@/lib/api"
+import { fly } from "@/lib/fly"
 import { pointsAtStake } from "@/lib/score"
+import { byPoints, pointsText } from "@/lib/tasks"
 
 const SECTIONS: { state: TaskState; title: string }[] = [
   { state: "overdue", title: "Atrasadas" },
@@ -31,6 +33,7 @@ export function Today({ user, household, onHousehold, onSignedOut }: Props) {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const lastLoad = useRef(0)
+  const scoreTarget = useRef<Element | null>(null)
 
   const fail = useCallback(
     (err: unknown) => {
@@ -85,13 +88,15 @@ export function Today({ user, household, onHousehold, onSignedOut }: Props) {
       await api.undo(completionId)
     })
 
-  const complete = (task: Task) =>
+  const complete = (task: Task, chip: Element | null) =>
     run(async () => {
       const { completion_id } = await api.complete(task.id)
-      toast.success(`${task.name}: +${task.points} pts`, {
+      toast.success(`${task.name}: +${pointsText(task.points)}`, {
         duration: 10_000,
         action: { label: "Deshacer", onClick: () => void undo(completion_id) },
       })
+      // La ficha llega al marcador y después run() recarga: ahí sube el total.
+      if (chip && scoreTarget.current) await fly(chip, scoreTarget.current)
     })
 
   const claim = (task: Task) =>
@@ -113,16 +118,16 @@ export function Today({ user, household, onHousehold, onSignedOut }: Props) {
             <a href="#configuracion" aria-label="Configuración"><Settings className="size-5" /></a>
           </Button>
         </div>
-        {board && showScore && <ScoreBoard board={board} myId={user.id} />}
+        {board && showScore && <ScoreBoard board={board} myId={user.id} target={scoreTarget} />}
       </header>
 
       <div className="mx-auto max-w-xl px-4 pt-6">
         {pending && tasks && tasks.length > 0 && (
           <p className="mb-6 text-lg">
-            {pending.length === 0 && "No queda nada pendiente hoy"}
+            {pending.length === 0 && "Todo hecho por hoy"}
             {pending.length > 0 && showScore && (
               <>
-                <strong>{pointsAtStake(pending)} pts en juego</strong> hoy en {pending.length}{" "}
+                <strong>{pointsText(pointsAtStake(pending))} en juego</strong> hoy en {pending.length}{" "}
                 {pending.length === 1 ? "actividad" : "actividades"}
               </>
             )}
@@ -144,19 +149,32 @@ export function Today({ user, household, onHousehold, onSignedOut }: Props) {
           {SECTIONS.map(({ state, title }) => {
             const group = tasks?.filter((t) => t.status.state === state) ?? []
             if (group.length === 0) return null
-            return (
-              <section key={state} aria-labelledby={`sec-${state}`}>
-                <h2 id={`sec-${state}`} className="mb-3 font-score text-2xl leading-none font-semibold">
-                  {title} <span className="text-muted-foreground">{group.length}</span>
-                </h2>
-                <ul className="space-y-3">
-                  {group.map((t) => (
-                    <TaskCard
-                      key={t.id} task={t} myId={user.id} busy={busy}
-                      onComplete={() => complete(t)} onClaim={() => claim(t)}
-                    />
-                  ))}
-                </ul>
+            if (state === "due") group.sort(byPoints)
+            const list = (
+              <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+                {group.map((t) => (
+                  <TaskRow
+                    key={t.id} task={t} myId={user.id} busy={busy}
+                    onComplete={(chip) => complete(t, chip)} onClaim={() => claim(t)}
+                  />
+                ))}
+              </ul>
+            )
+            const heading = (
+              <h2 className="inline font-score text-2xl leading-none font-semibold">
+                {title} <span className="text-muted-foreground">{group.length}</span>
+              </h2>
+            )
+            // Lo que todavía no toca va cerrado para no alargar la lista.
+            return state === "upcoming" ? (
+              <details key={state}>
+                <summary className="mb-3 cursor-pointer py-2">{heading}</summary>
+                {list}
+              </details>
+            ) : (
+              <section key={state}>
+                <div className="mb-3">{heading}</div>
+                {list}
               </section>
             )
           })}
