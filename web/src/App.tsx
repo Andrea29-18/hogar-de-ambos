@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react"
 
+import { NavBar } from "@/components/NavBar"
 import { Button } from "@/components/ui/button"
 import { api, ApiError, errorMessage, onUnauthorized, type Household, type User } from "@/lib/api"
+import { Competition } from "@/pages/Competition"
 import { Login } from "@/pages/Login"
 import { ScoreboardChoice } from "@/pages/ScoreboardChoice"
 import { Settings } from "@/pages/Settings"
@@ -75,10 +77,14 @@ export function App() {
         )
       }
       return (
-        <Today
-          user={session.user} household={session.household}
-          onHousehold={setHousehold}
-        />
+        <>
+          {hash === "#competencia" ? (
+            <Competition user={session.user} showScore={session.household.show_scoreboard} />
+          ) : (
+            <Today user={session.user} household={session.household} onHousehold={setHousehold} />
+          )}
+          <NavBar hash={hash === "#competencia" ? hash : ""} />
+        </>
       )
   }
 }

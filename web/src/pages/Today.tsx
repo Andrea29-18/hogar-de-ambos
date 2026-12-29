@@ -84,7 +84,7 @@ export function Today({ user, household, onHousehold }: Props) {
   const showScore = household.show_scoreboard === true
 
   return (
-    <main className="pb-24">
+    <main className="pb-28">
       <header className="mx-auto max-w-xl px-4 pt-4">
         <div className="mb-3 flex items-center justify-between gap-4">
           <h1 className="font-score text-3xl leading-none font-bold">Hola, {user.name}</h1>

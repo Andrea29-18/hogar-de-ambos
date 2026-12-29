@@ -38,6 +38,12 @@ export type Score = {
 
 export type Scoreboard = { month: string; closed: boolean; scores: Score[] }
 
+export type History = {
+  year: number
+  records: { user: Person; won: number; lost: number; tied: number; points: number }[]
+  months: Scoreboard[] // cerrados, del más reciente al más antiguo
+}
+
 export class ApiError extends Error {
   status: number // 0 = no hubo conexión
 
@@ -83,7 +89,12 @@ export const api = {
   setShowScoreboard: (enabled: boolean) =>
     request<Household>("PUT", "/household/scoreboard", { enabled }),
   tasks: () => request<Task[] | null>("GET", "/tasks").then((ts) => ts ?? []),
-  scoreboard: () => request<Scoreboard>("GET", "/scoreboard"),
+  /** month es "AAAA-MM"; sin él, el mes actual. */
+  scoreboard: (month?: string) =>
+    request<Scoreboard>("GET", month ? `/scoreboard?month=${month}` : "/scoreboard"),
+  history: (year: number) => request<History>("GET", `/history?year=${year}`),
+  setPrize: (description: string, month: string) =>
+    request<Scoreboard>("PUT", "/me/prize", { description, month }),
   complete: (id: number) =>
     request<{ completion_id: number; task: Task }>("POST", `/tasks/${id}/complete`),
   undo: (completionId: number) =>

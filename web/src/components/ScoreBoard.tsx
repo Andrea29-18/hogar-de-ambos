@@ -51,7 +51,13 @@ export function ScoreBoard({ board, myId, target }: Props) {
           {days === 1 ? "Último día" : `Quedan ${days} días`}
         </p>
       </div>
-      {me.prize && <p className="mt-1">Si ganas: {me.prize}</p>}
+      {me.prize ? (
+        <p className="mt-1">Si ganas: {me.prize}</p>
+      ) : (
+        <a href="#competencia" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">
+          Elige qué quieres ganar
+        </a>
+      )}
     </section>
   )
 }
