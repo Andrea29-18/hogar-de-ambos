@@ -1,10 +1,11 @@
-import { ListChecks, Trophy } from "lucide-react"
+import { ListChecks, ShoppingBasket, Trophy } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
 const TABS = [
   { hash: "", label: "Hoy", icon: ListChecks },
   { hash: "#competencia", label: "Competencia", icon: Trophy },
+  { hash: "#despensa", label: "Despensa", icon: ShoppingBasket },
 ]
 
 export function NavBar({ hash }: { hash: string }) {

@@ -36,5 +36,12 @@ export function useLoad<T>(load: () => Promise<T>) {
     }
   }, [reload])
 
-  return { data, error, reload }
+  /** Pone datos que ya respondió la API tras un cambio, sin volver a pedirlos. */
+  const replace = useCallback((fresh: T) => {
+    last.current++ // una carga en camino traería datos viejos
+    setData(fresh)
+    setError("")
+  }, [])
+
+  return { data, error, reload, replace }
 }
