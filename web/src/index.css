@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource/barlow/latin-400.css";
+@import "@fontsource/barlow/latin-500.css";
+@import "@fontsource/barlow/latin-600.css";
 @import "@fontsource/barlow-condensed/latin-600.css";
 @import "@fontsource/barlow-condensed/latin-700.css";
 @import "./theme.css";
@@ -11,6 +14,8 @@
 @theme inline {
   --font-sans: var(--font-app);
   --font-score: var(--font-score);
+  --color-free: var(--free);
+  --color-free-foreground: var(--free-foreground);
   --color-me: var(--me);
   --color-me-foreground: var(--me-foreground);
   --color-rival: var(--rival);

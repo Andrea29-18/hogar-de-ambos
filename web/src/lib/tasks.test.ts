@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { Task } from "./api"
-import { canClaim, dayText, isSteal, scheduleText, statusText } from "./tasks"
+import { byPoints, canClaim, dayText, isSteal, scheduleText, statusText } from "./tasks"
 
 const ana = { id: 1, name: "Ana" }
 const now = new Date(2026, 11, 29, 8, 0)
@@ -67,6 +67,11 @@ it("robar es hacer lo que le toca a otra persona", () => {
   expect(isSteal(task({ claimed_by: ana }), 2)).toBe(true)
   expect(isSteal(task({ assigned_to: ana }), 1)).toBe(false)
   expect(isSteal(task(), 2)).toBe(false)
+})
+
+it("byPoints pone primero las que valen más", () => {
+  const ts = [task({ id: 1, points: 1 }), task({ id: 2, points: 4 }), task({ id: 3, points: 1 })]
+  expect(ts.sort(byPoints).map((t) => t.id)).toEqual([2, 1, 3])
 })
 
 it("solo se toman las libres y sin hacer", () => {

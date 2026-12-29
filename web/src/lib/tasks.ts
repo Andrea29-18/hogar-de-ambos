@@ -52,6 +52,14 @@ export function dayText(iso: string, now = new Date()): string {
   return days === 1 ? "ayer" : `hace ${days} días`
 }
 
+export const pointsText = (n: number) => plural(n, "punto", "puntos")
+
+/** Las que valen más se ven más grandes en la lista. */
+export const isBig = (t: Task) => t.points >= 3
+
+/** Las de más puntos primero. No cambia el orden entre las que valen igual. */
+export const byPoints = (a: Task, b: Task) => b.points - a.points
+
 /** Quién se hace cargo: la persona asignada o la que la tomó. */
 export const responsible = (t: Task): Person | null => t.assigned_to ?? t.claimed_by
 

@@ -12,15 +12,17 @@
 :root {
   color-scheme: light;
 
-  --font-app: system-ui, sans-serif;
+  --font-app: "Barlow", system-ui, sans-serif;
   --font-score: "Barlow Condensed", system-ui, sans-serif; /* puntos y títulos */
   --radius: 0.875rem; /* qué tan redondas son las esquinas */
 
-  /* Competencia: tú contra la otra persona. */
+  /* Competencia: tú, la otra persona y lo que nadie ha tomado. */
   --me: #94d2bd;
   --me-foreground: #001219;
   --rival: #ee9b00;
   --rival-foreground: #001219;
+  --free: #e9d8a6;
+  --free-foreground: #001219;
 
   --background: #f3faf8;
   --foreground: #001219;
