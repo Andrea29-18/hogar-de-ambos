@@ -25,6 +25,8 @@ Todos los cambios importantes del proyecto. Formato basado en
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-12-29
+
 ### Agregado
 
 - **Decidir si se ve el marcador:** es una decisión del hogar y vale para todas las personas. `GET /api/household` da `show_scoreboard` (`null` = todavía no se decide) y `PUT /api/household/scoreboard` la cambia. Los puntos se cuentan igual. Migración `0008_show_scoreboard`.
