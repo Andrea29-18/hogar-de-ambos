@@ -77,7 +77,7 @@ export function TaskRow({ task, myId, busy, onComplete, onClaim }: Props) {
         </button>
         {!done && (
           <Button
-            onClick={() => onComplete(chip.current)} disabled={busy}
+            onClick={() => busy || onComplete(chip.current)} aria-busy={busy}
             className={cn("h-11 w-20", steal && "bg-rival text-rival-foreground hover:bg-rival/85")}
             aria-label={`${steal ? "Robar" : "Hecha"}: ${task.name}`}
           >
@@ -100,7 +100,7 @@ function ClaimButton({ task, busy, onClaim }: Pick<Props, "task" | "busy" | "onC
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" disabled={busy} className="h-11" aria-label={`Yo me encargo: ${task.name}`}>
+        <Button variant="outline" aria-busy={busy} className="h-11" aria-label={`Yo me encargo: ${task.name}`}>
           Yo me encargo
         </Button>
       </AlertDialogTrigger>
@@ -114,7 +114,7 @@ function ClaimButton({ task, busy, onClaim }: Pick<Props, "task" | "busy" | "onC
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction onClick={onClaim}>Yo me encargo</AlertDialogAction>
+          <AlertDialogAction onClick={() => busy || onClaim()}>Yo me encargo</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -7,7 +7,7 @@ App para organizar las actividades de la casa en equipo, entre las personas que 
 - **Competencia mensual.** Cada actividad vale puntos según su esfuerzo y las atrasadas restan; quien junte más en el mes gana el premio que eligió.
 - **Despensa con ubicación.** Cada producto sabe en qué lugar y en qué parte está ("Refri › Puerta"), y si hay, queda poco o se acabó. Con eso se arma sola la lista de compras.
 
-> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. La interfaz web ya tiene el login y la pantalla "Hoy"; faltan las demás pantallas y los recordatorios. Ver [Plan](#plan).
+> **Estado:** el backend (API) funciona y tiene pruebas: actividades, penalizaciones, competencia mensual, despensa y login. La interfaz web ya tiene el login, "Hoy" y "Competencia"; faltan las demás pantallas y los recordatorios. Ver [Plan](#plan).
 
 ## Stack
 
@@ -43,7 +43,7 @@ Para correr cualquier comando de Go dentro del contenedor:
 
 ### Interfaz y tema
 
-La interfaz está en [`web/`](web/) y recarga sola al guardar un cambio. Para personalizarla, edita [`web/src/theme.css`](web/src/theme.css): ahí están los colores, la tipografía y qué tan redondas son las esquinas.
+La interfaz está en [`web/`](web/) y recarga sola al guardar un cambio. Para personalizarla, edita [`web/src/theme.css`](web/src/theme.css): ahí están los colores, la tipografía y qué tan redondas son las esquinas. Las decisiones de diseño están en [`web/DESIGN.md`](web/DESIGN.md).
 
 Las dependencias viven en un volumen de Docker. Si quieres que tu editor reconozca los tipos, corre además `npm ci` dentro de `web/`. Por seguridad, [`web/.npmrc`](web/.npmrc) impide que las dependencias ejecuten scripts al instalarse y rechaza versiones con menos de 7 días publicadas.
 

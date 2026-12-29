@@ -38,6 +38,12 @@ export type Score = {
 
 export type Scoreboard = { month: string; closed: boolean; scores: Score[] }
 
+export type History = {
+  year: number
+  records: { user: Person; won: number; lost: number; tied: number; points: number }[]
+  months: Scoreboard[] // cerrados, del más reciente al más antiguo
+}
+
 export class ApiError extends Error {
   status: number // 0 = no hubo conexión
 
@@ -45,6 +51,13 @@ export class ApiError extends Error {
     super(message)
     this.status = status
   }
+}
+
+let unauthorized = () => {}
+
+/** Qué hacer cuando la API dice que ya no hay sesión, desde cualquier pantalla. */
+export function onUnauthorized(handler: () => void) {
+  unauthorized = handler
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -60,6 +73,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null)
+    // En el login un 401 significa "contraseña incorrecta", no sesión vencida.
+    if (res.status === 401 && path !== "/login") unauthorized()
     throw new ApiError(res.status, data?.error ?? "algo salió mal")
   }
   return res.status === 204 ? (undefined as T) : res.json()
@@ -74,7 +89,12 @@ export const api = {
   setShowScoreboard: (enabled: boolean) =>
     request<Household>("PUT", "/household/scoreboard", { enabled }),
   tasks: () => request<Task[] | null>("GET", "/tasks").then((ts) => ts ?? []),
-  scoreboard: () => request<Scoreboard>("GET", "/scoreboard"),
+  /** month es "AAAA-MM"; sin él, el mes actual. */
+  scoreboard: (month?: string) =>
+    request<Scoreboard>("GET", month ? `/scoreboard?month=${month}` : "/scoreboard"),
+  history: (year: number) => request<History>("GET", `/history?year=${year}`),
+  setPrize: (description: string, month: string) =>
+    request<Scoreboard>("PUT", "/me/prize", { description, month }),
   complete: (id: number) =>
     request<{ completion_id: number; task: Task }>("POST", `/tasks/${id}/complete`),
   undo: (completionId: number) =>

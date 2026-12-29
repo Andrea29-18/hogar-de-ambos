@@ -27,7 +27,7 @@ Antes de cada commit con código: `gofmt -l .` vacío, `go vet ./...` y `go test
 
 `httpapi` (HTTP) → `store` (único paquete con SQL) → PostgreSQL; `schedule` y `auth` son dominio puro y no dependen de nada del proyecto. No agregar interfaces "por si acaso".
 
-`web/`: `lib` (cliente de la API y reglas puras) ← `components` ← `pages`. Colores solo con las variables de `web/src/theme.css`, nunca fijos en los componentes.
+`web/`: `lib` (cliente de la API y reglas puras) ← `components` ← `pages`. Colores solo con las variables de `web/src/theme.css`, nunca fijos en los componentes. Antes de crear o cambiar una pantalla, leer [web/DESIGN.md](web/DESIGN.md).
 
 ## Retomar
 

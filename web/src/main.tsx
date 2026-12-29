@@ -8,6 +8,6 @@ import "./index.css"
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
-    <Toaster theme="light" position="bottom-center" />
+    <Toaster theme="light" position="bottom-center" offset={80} mobileOffset={80} />
   </StrictMode>,
 )
